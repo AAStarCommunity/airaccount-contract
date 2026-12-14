@@ -878,7 +878,10 @@ abstract contract AAStarAirAccountBase is AAStarAgentStorageLayout {
             mstore(add(ptr, 32), v)
             mstore(add(ptr, 64), r)
             mstore(add(ptr, 96), s)
-            let ok := staticcall(3000, 1, ptr, 128, ptr, 32)
+            // Forward all remaining gas: the precompile's price is a protocol parameter, not a constant.
+            // EIP-8151 (draft, Hegota) raises a successful ecrecover to 3,200-6,100 gas; a fixed 3000
+            // stipend would OOG there and silently fail every owner-ECDSA signature.
+            let ok := staticcall(gas(), 1, ptr, 128, ptr, 32)
             if ok { recovered := mload(ptr) }
         }
 
@@ -951,7 +954,10 @@ abstract contract AAStarAirAccountBase is AAStarAgentStorageLayout {
             mstore(add(ptr, 32), ecdsaV)
             mstore(add(ptr, 64), ecdsaR)
             mstore(add(ptr, 96), ecdsaS)
-            let ok := staticcall(3000, 1, ptr, 128, ptr, 32)
+            // Forward all remaining gas: the precompile's price is a protocol parameter, not a constant.
+            // EIP-8151 (draft, Hegota) raises a successful ecrecover to 3,200-6,100 gas; a fixed 3000
+            // stipend would OOG there and silently fail every owner-ECDSA signature.
+            let ok := staticcall(gas(), 1, ptr, 128, ptr, 32)
             if ok { recovered := mload(ptr) }
         }
 
