@@ -2,13 +2,14 @@
 
 > 日期: 2026-12-14 | 状态: 草案，待 Jason 评审 | 取代 `eip-8141-action-plan.md` 的 Phase A 路线（其接缝并入本文）
 > 输入: <https://blog.mushroom.cv/ethereum/ideal-account/>（2026-12-14 版）、EIP-8141 / 7851 / 8151 的 master 原文（2026-12-14 读取）、本仓库 v0.33.0 代码
-> 待补: leanSPHINCS 细节调研与日报时间线（两份外部调研进行中，结果回来后修订 §5、§6）
+> 另有两份外部调研（grok: leanSPHINCS 一手来源；agy: 日报 2025-11 → 2026-12 时间线）已并入。未逐条复核的数字在表中标了来源。
 
 ## 0. 三个改变前提的事实
 
 1. **时间不是"以年计"。** Hegotá 已收窄为只做后量子的分叉，EF 表态目标 2027 Q1（无正式日期，devnet-0 是否上线未确认）。账户侧骨架是 EIP-8141 + EIP-7851 + EIP-8151。
 2. **EIP-8141 的认证模型换了。** 11 月的 `signatures[]` 已删除，改为 **PROOF 帧 + claim**：交易带若干 PROOF 帧，每帧由一个验证器证明"某把 key 签了某个 msg"；账户代码用 `HASCLAIM(verifier, key, msg)`（3 gas）查询。协议验证器现有两个：secp256k1（3,000 gas）、leanSPHINCS（21,200 gas，公钥 36 B，签名 5,646 B）。**当前规范原文里没有 P256 协议验证器**（博客文章写有，与原文不一致，以原文为准）。
-3. **已部署账户在 Hegotá 有一条路会断。** EIP-8151 把 ecRecover 成功时的 gas 提到 6,100（冷）/ 3,200（热）。我们在 `AAStarAirAccountBase.sol:881` 和 `:954` 写死了 `staticcall(3000, 1, …)`，届时会 gas 不足 → **algId 0x02（owner ECDSA）、0x06、加权签名里的 ECDSA 分量在所有已部署账户上失效**。passkey 路径（0x03）和累积 tier（用 OZ `tryRecover`，不限 gas）不受影响。8151 仍是 Draft，降 gas 的 PR #12854 未合并，所以这是"按当前规范会发生"，不是定论。
+3. **Glamsterdam 先到，而且已经冻结。** Hoodi 2026-12-15 激活，主网非正式目标 2027-01-26（日报口径，无官方公告）。对我们有三条直接影响：合约大小上限 24 KB → **64 KiB**（EIP-7954）——当初为绕开 EIP-170 做的 Extension 拆分和外部库链接，在新架构里不再是必须；状态创建涨价 5–8 倍（`CREATE` 约 195.6k gas）——**建账户变贵，SuperPaymaster 代付建户的成本模型要重算**；calldata 下限 64 gas/字节——大签名更贵。
+4. **已部署账户在 Hegotá 有一条路会断。** EIP-8151 把 ecRecover 成功时的 gas 提到 6,100（冷）/ 3,200（热）。我们在 `AAStarAirAccountBase.sol:881` 和 `:954` 写死了 `staticcall(3000, 1, …)`，届时会 gas 不足 → **algId 0x02（owner ECDSA）、0x06、加权签名里的 ECDSA 分量在所有已部署账户上失效**。passkey 路径（0x03）和累积 tier（用 OZ `tryRecover`，不限 gas）不受影响。8151 仍是 Draft，降 gas 的 PR #12854 未合并，所以这是"按当前规范会发生"，不是定论。
 
 ## 1. 定位不变
 
@@ -54,12 +55,13 @@ v2 要回答的只有一个问题：**这些能力在"签名算法会被换掉�
 
 | 参数 / 未定项 | 当前值 | 是否冻结 | 我们怎么隔离 |
 |---|---|---|---|
-| leanSPHINCS 参数 | 签名 5,646 B；上限 340,000 次（标准）/ 32,610,000（自动化） | 否（审计中，#90/#99 待定） | 只经验证器地址引用；签名计数放 KMS-TEE |
+| leanSPHINCS 参数 | 签名 5,646 B、公钥 36 B；上限 340,000 次（标准）/ 32,610,000（自动化），**超限后验证仍通过、只是安全证明不再覆盖，链上无计数器** | 否（审计中；#90 若合并：签名约 6.7 KB、公钥 40 B、calldata 下限约 46 万 gas） | 只经验证器地址引用；**公钥长度不写死**（存 `keccak(pk)`）；签名计数放 KMS-TEE |
 | `MAX_VERIFY_GAS` | 100,000（含 PROOF 帧） | 否（#12644 提议 300k） | 验证路径按 100k 设计，超出的走私有通道 |
 | PQ calldata 定价 | 64 gas/B（#12919 提议 44） | 否 | 只影响费用估算，不进合约 |
 | P-256 的命运 | 预编译在线；8141 无 P256 协议验证器；#12811 提议移除预编译 | 否 | passkey 只做 daily 角色；验证器可换 |
 | ecRecover 语义 | 8151：有代码的账户 / 已禁用 ECDSA 的账户不再被 recover | CFI，已进 devnet-0 | 新代码不调 ecrecover，改用声明；绝不写死 gas |
-| 聚合 | EIP-8288 Draft，不在 devnet-0 | 否 | 见 §4-P1 |
+| 聚合 | EIP-8288 Draft（leanVM 递归 STARK，验证钥 TBD），排在 Hegotá 之后的 Izar | 否 | 见 §4-P1 |
+| 分叉时间 | Glamsterdam 主网约 2027-01；Hegotá 目标 2027 Q1；Izar 2027 年中至年底 | 仅 Hoodi 日期冻结 | 阶段按"devnet 可用"触发，不按日期 |
 | nonce | `nonce_keys` 必须为空（预留）；每 sender 公共 mempool 1 笔在途 | 否 | 会话并发在 L1 帧交易下暂不可用，走 4337 |
 | L2 | Base 走 EIP-8130/8430，与 L1 的 8141 不同 | 否 | F7 的入口层再加一个适配，策略层不变 |
 
@@ -74,11 +76,11 @@ v2 要回答的只有一个问题：**这些能力在"签名算法会被换掉�
 
 **P3 存量账户的 Hegotá 处置。** 见 §0-3。选项：迁移指引（改用 passkey 路径或迁到 v2）；以及现在就把写死的 3000 改掉，避免继续部署带病账户——这是一行改动，但会产生新 impl 地址，是否现在做由你定。
 
-**P4 root 密钥放哪。** leanSPHINCS 有签名次数上限且需防"备份恢复后重签"。我们的 TEE-KMS 正好适合做计数器的隔离存储——这是差异化。但 passkey / WebAuthn 目前没有后量子路径，root 无法放在用户手机的安全芯片里，只能在 KMS-TEE 或由助记词派生（ERC-8499）。这意味着 root 的托管模型要设计（用户自持助记词 + TEE 托管日常计数？）。
+**P4 root 密钥放哪。** leanSPHINCS 有签名次数上限且需防"备份恢复后重签"。我们的 TEE-KMS 正好适合做计数器的隔离存储——这是差异化。但 passkey / WebAuthn 目前没有后量子路径，root 无法放在用户手机的安全芯片里，只能在 KMS-TEE 或由助记词派生（ERC-8499）。这意味着 root 的托管模型要设计（用户自持助记词 + TEE 托管日常计数？）。可行性方面：官方 Rust 实现可编译到裸机 `thumbv7em` 和 wasm，M4 上密钥生成 41 ms、签名 5.8 ms；但**没有现成的 OP-TEE / HSM 实现，TEE 上的耗时没有公开数据**——要 kms 仓库实测。
 
 ## 5. 阶段（随 §3 调整）
 
-- **R0 现在（4337，现有链）**：F1 + F2 + F3 + F4 的合约骨架；leanSPHINCS 作为 root/恢复密钥在 EVM 内验证（执行 ≤ 82,952 gas，calldata 约 39 万 gas——只用于换钥匙和恢复，不在日常路径）。
+- **R0 现在（4337，现有链）**：F1 + F2 + F3 + F4 的合约骨架；leanSPHINCS 作为 root/恢复密钥在 EVM 内验证（执行 ≤ 82,952 gas，Glamsterdam 后 calldata 下限约 39 万 gas——只用于换钥匙和恢复，不在日常路径）。合约按 64 KiB 上限设计，不再拆 Extension。
 - **R1 hegota-devnet-0 可用时**：加 VERIFY 帧入口，在 devnet 上端到端跑 tier-1/2/3。
 - **R2 Hegotá 主网**：原地址迁移流程（7851），ECDSA 退役三项检查做成用户可见状态。
 - **R3 之后**：聚合上线后重评 P1。
