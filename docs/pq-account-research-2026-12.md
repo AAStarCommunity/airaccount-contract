@@ -114,7 +114,7 @@ NIST SP 800-208 对有状态哈希签名的要求：硬件模块内签名；私�
 | L2（含 OP） | 何时支持 8141 无时间表；Base 走 EIP-8130 |
 | leanSPHINCS 参数 | "即将冻结"，无日期；审计未完成 |
 | `MAX_VERIFY_GAS` | 100,000；提到 300,000 的 PR 未合并 |
-| EIP-8151 的 ecRecover 定价 | 成功时 3,200–6,100 gas；保留 3,000 的 PR 未合并。本仓库 `AAStarAirAccountBase.sol:881`、`:954` 写死 3,000 |
+| EIP-8151 的 ecRecover 定价 | 成功时 3,200–6,100 gas；保留 3,000 的 PR 未合并。本仓库 `_validateECDSA`、`_validateCombinedT1` 两处写死 3,000（#295 已改） |
 | 聚合（EIP-8288） | 草案，排在 Hegotá 之后 |
 | 设备侧后量子 passkey | 标准已注册，三大平台未切换 |
 
@@ -145,11 +145,13 @@ NIST SP 800-208 对有状态哈希签名的要求：硬件模块内签名；私�
 
 ### 8.2 代码盘点
 
-- **17 个管理函数只接受 owner 这个 EOA 直接发交易**（`onlyOwner`，即 `msg.sender == owner`）：`addGuardian`、`removeGuardian`、`proposeGuardianAddition`、`addP256Guardian`、`proposeP256GuardianAddition`、`setP256Key`、`setValidator`、`enrollInCommitteeValidator`、`setParserRegistry`、`guardApproveAlgorithm`、`guardDecreaseDailyLimit`、`guardAddTokenConfig`、`guardDecreaseTokenDailyLimit`、`guardSetStrictMode`、`proposeWeightChange`、`mintAgentIdentity`、`withdrawDepositTo`。账户不允许自调用，所以这些操作用 passkey 做不了，只能由 ECDSA 钥匙做。另有 2 个函数是 `onlyOwnerOrSelf`。
+- **17 个管理函数只接受 owner 这个 EOA 直接发交易**（`onlyOwner`，即 `msg.sender == owner`）：`addGuardian`、`removeGuardian`、`proposeGuardianAddition`、`addP256Guardian`、`proposeP256GuardianAddition`、`setP256Key`、`setValidator`、`enrollInCommitteeValidator`、`setParserRegistry`、`guardApproveAlgorithm`、`guardDecreaseDailyLimit`、`guardAddTokenConfig`、`guardDecreaseTokenDailyLimit`、`guardSetStrictMode`、`proposeWeightChange`、`mintAgentIdentity`、`withdrawDepositTo`。这些操作用 passkey 做不了，原因是 `onlyOwner` 只认 `msg.sender == owner`，不认账户自己。账户本身**允许**经 `execute` / `executeBatch` 自调用；被禁的只是执行器模块那条路（`AAStarAirAccountV7` 的 `SelfCallForbidden`，防低级别执行器抬高自己的权限，这条禁令必须保留）。
+- 已有 **4 个**函数接受自调用（`onlyOwnerOrSelf`）：`setTierLimits`、`modifyTierLimitsWithGuardians`、`setWeightConfig`、`modifyTierLimitsWithMixedGuardians`。所以第 1 项改造是把这 4 个已有的形态推广到另外 17 个，不是从零造。
+- 自调用的金额为 0，现有分级只看金额，所以**今天自调用不要求任何级别**，T1 签名就能发起。那 4 个函数靠自身的闩锁或 guardian 签名保护；推广到 17 个之前必须先加上级别要求。
 - owner 地址还用于：工厂计算账户地址的 salt、所有 ECDSA 比对、guardian 不得等于 owner 的检查。恢复操作是把 owner 换成新地址并清空 passkey。
 - guardian 是 `address[3]`，P-256 guardian 用哨兵地址加并行的公钥槽表示。
 - 算法只能加不能删：路由 `registerAlgorithm` / `proposeAlgorithm`，守卫 `guardApproveAlgorithm`。
-- 测试里有 91 处以 owner 身份直接调用，分布在 7 个文件。
+- 测试的改动量：我按 `vm.prank(owner)` / `startPrank(owner)` 数是 91 处、7 个文件；评审按"调用这 17 个函数"数是 132 处、24 个文件。口径不同，实际工作量以后者为准。
 
 ### 8.3 四个结构问题与顺序
 
@@ -166,10 +168,78 @@ Extension 是否合并回主合约：等 OP 上 64 KiB 上限生效再议，现�
 
 1. **管理操作用什么级别的授权。** 管理操作没有金额，不落在 T1/T2/T3 的金额分级里。可选：一律按最高级；按操作分级（如降低限额从宽、换钥匙从严）；沿用现有 timelock。建议：一律最高级，并保留现有 timelock。
 2. **owner 的表示用哪种。** 可选见 4.1。建议："验证器地址 + 32 字节钥匙"，与 ERC-7913 和 8141 同形。
-3. **下一版删哪些。** 删 ECDSA 会同时带走：0x02、0x06、0x01（三重签名里的 owner ECDSA 绑定）、加权签名的 ECDSA 分量、ECDSA 会话密钥、T3 的 ECDSA guardian。留下的是 passkey（0x03）、passkey + DVT（0x09）、passkey + DVT + P-256 guardian（0x0a）、P-256 会话。注意留下的仍全是经典算法；删 ECDSA 缩小的是攻击面，不等于抗量子。
+3. **下一版删哪些。** 删 ECDSA 会同时带走：0x02、0x06、0x01（三重签名里的 owner ECDSA 绑定）、加权签名的 ECDSA 分量、ECDSA 会话密钥、T3 的 ECDSA guardian。0x05 和 0x0a 的第三个因子是 guardian 的 ECDSA 签名（取签名最后 65 字节做 `tryRecover`），这两条路径上没有 P-256 guardian 分支，所以它们也会被带走。留下的是 passkey（0x03）、P-256 + DVT（0x04）、passkey + DVT（0x09）、P-256 会话。**也就是删 ECDSA 之后 T3 不存在**，要等 guardian 有了非 ECDSA 的形态（第 2 项）才能重建。留下的仍全是经典算法；删 ECDSA 缩小的是攻击面，不等于抗量子。
 
 ### 8.5 跨仓库影响（第 2、3 项落地时）
 
 - kms：owner 钥匙现为 secp256k1；`isValidOwnerAuth` 的 tag 0x01。
 - dvt：owner-gate 调用 `isValidOwnerAuth`。
 - sdk：`createAccount` 参数、签名编码。
+
+## 9. 决定与计划（2026-12-14 补）
+
+### 9.1 已定
+
+| 事项 | 决定 |
+|---|---|
+| 改还是重盖 | 修整后继续盖 |
+| 存量迁移 | 不考虑，未上线 |
+| 助记词 | 不引入 |
+| 弃用的算法 | 从代码删除，不做用户侧停用 |
+| 管理操作的授权 | 一律最高级（T3），保留现有 timelock |
+| 顺序 | 先做自调用改造 |
+
+未定：owner 的表示（8.4 第 2 点）、下一版删哪些算法（8.4 第 3 点）、后量子钥匙由谁保管（4.2）。
+
+### 9.2 要改的项
+
+| 序 | 项 | 依赖官方定稿 | 状态 |
+|---|---|---|---|
+| 0 | ecrecover 不再写死 3,000 gas | 否 | #295 已批准，待合并 |
+| 1 | 管理操作改为 T3 签名后自调用，关闭 owner 直接调用 | 否 | 下一步 |
+| 2 | owner 与 guardian 改为"验证器 + 钥匙标识" | 否（形状已稳定） | 待定表示方式 |
+| 3 | 删除决定弃用的算法分支 | 否 | 待定范围；不能早于第 2 项 |
+| 4 | 后量子钥匙填入第 2 项留出的位置 | **是** | 等参数冻结 |
+| 5 | 8141 原生路径（帧交易、协议内置验证器） | **是** | 等 Hegotá |
+
+### 9.3 第 1 项的做法
+
+- 在 `execute` / `executeBatch` 里加一条规则：目标是账户自己时，本次签名的级别必须是 3，否则回退。owner 直接调用 `execute` 时级别固定为 1，所以这条规则同时关掉了 owner 直接发起自调用的路。
+- 17 个 `onlyOwner` 函数和 4 个 `onlyOwnerOrSelf` 函数统一改为只认账户自己。
+- 执行器模块路径的 `SelfCallForbidden` 保持不变。
+- 现有 timelock 不动：恢复 2 天、削弱权重 2 天、达到恢复门槛的那次 guardian 添加 2 天、模块安装可选。不新增 timelock。
+- 函数内已有的 guardian 签名要求（如 `removeGuardian`、`modifyTierLimitsWithGuardians`）不动。
+
+**"一律 T3"带来的三个启动死锁，动手前要定：**
+
+T3 签名需要三样东西：passkey、DVT 委员会登记、至少一个 guardian。而设置这三样东西的函数本身就是管理操作。
+
+| 函数 | 死锁 |
+|---|---|
+| `setP256Key`（仅在未设 passkey 时可用） | 没有 passkey 就签不出 T3 |
+| `enrollInCommitteeValidator` | 没登记委员会就签不出 T3 |
+| `addGuardian` / `addP256Guardian`（第一个 guardian） | 没有 guardian 就签不出 T3 |
+
+可选做法：
+
+- **甲：三样都在建账户时完成，删掉事后补设的入口。** 工厂 `createAccount` 已能在建账户时写入 passkey 和 guardian；委员会登记要挪进初始化。账户从出生起就能签 T3。代价：建账户必须带齐 passkey 和 guardian，没有"先建后补"。
+- **乙：保留启动期例外。** 账户尚未具备 T3 条件时，这三个函数允许较低级别调用，条件具备后例外自动关闭。代价：多一段只在启动期生效的分支，是历史上出过问题的那类代码（`setP256Key` 的"仅限首次"就是这样补出来的）。
+
+另有两个后果：
+
+- 管理操作从此依赖 DVT 委员会在线。Sepolia 测试期实测委员会不可用时间约一成（keeper 休眠所致），这段时间里管理操作做不了。收紧类操作（调低限额、开严格模式）也在其内。
+- T3 的第三因子现在是 ECDSA guardian。所以第 3 项如果删 ECDSA，必须排在第 2 项之后，否则管理操作无法执行。
+
+### 9.4 时间线
+
+| 阶段 | 内容 | 触发条件 |
+|---|---|---|
+| 现在 | 第 0、1 项 | 无 |
+| 第 1 项合并后 | 第 2 项（新账户版本，破坏性接口变更，kms / dvt / sdk 同步改），随后第 3 项 | Jason 定表示方式与删除范围 |
+| 并行 | AirAccount#230：在 OP-TEE 里实测 leanSPHINCS；真机测 WebAuthn PRF | 无 |
+| 官方定稿后 | 第 4 项：部署或接入 leanSPHINCS 验证器，按冻结的参数填入钥匙位置；定后量子钥匙的保管方式；T3 与恢复路径加入后量子因子 | leanSPHINCS 审计完成、参数冻结（#90 是否合并） |
+| Hegotá 上线后 | 第 5 项：L1 用协议内置验证器；OP 继续用合约验证器；评估是否提供 8141 帧交易入口 | 8141 进入 Final、主网激活 |
+
+完整版本的形态：owner 与 guardian 都是"验证器 + 钥匙标识"；日常签名用 passkey，受日限额封顶；管理、恢复和大额路径要求后量子因子；ECDSA 不在代码里。其中"后量子因子由谁保管、怎么授权"仍是未定项（4.2），不在本计划内预设。
+
+持续观测的信号见第 7 节。
