@@ -128,3 +128,48 @@ NIST SP 800-208 对有状态哈希签名的要求：硬件模块内签名；私�
 ## 7. 持续观测的信号
 
 日报 <https://blog.mushroom.cv/ethereum/>。关注：leanSPHINCS 参数冻结与审计结论；8141 的 `MAX_VERIFY_GAS`、PROOF 帧结构；8151 定价；P-256 预编译去留；OP Stack 对 8141 或 8130 的表态；ERC-8553 是否合并；平台 passkey 切换 ML-DSA。
+
+## 8. 结构问题：不依赖未定项、现在可以做的（2026-12-14 补）
+
+> 本节含建议，标了"建议"的是我的看法，决定由 Jason 做。
+
+### 8.1 本机实测
+
+| 项 | 结果 |
+|---|---|
+| leanSPHINCS 官方 Solidity 验证器（`ethereum/lean-sphincs` @ `a6d1db6`，foundry 1.7.1） | 36/36 通过；验证 81,846–84,345 gas；calldata 5,860 B；验证器合约 11,535 B，可作为独立合约部署 |
+| ECDSA k-of-n 委员会原型（2026-11 实测） | 2 个签名者 29,277 gas；每增一人约 9.8k gas、310 B |
+| 两处写死的 ecrecover gas | 已改为转发全部 gas，947 通过 / 0 失败 / 1 跳过，PR #295 |
+| leanSPHINCS 在 OP-TEE 内 | 未测，已提 AirAccount#230 |
+| PRF 在目标设备上 | 未测，需要真机 |
+
+### 8.2 代码盘点
+
+- **17 个管理函数只接受 owner 这个 EOA 直接发交易**（`onlyOwner`，即 `msg.sender == owner`）：`addGuardian`、`removeGuardian`、`proposeGuardianAddition`、`addP256Guardian`、`proposeP256GuardianAddition`、`setP256Key`、`setValidator`、`enrollInCommitteeValidator`、`setParserRegistry`、`guardApproveAlgorithm`、`guardDecreaseDailyLimit`、`guardAddTokenConfig`、`guardDecreaseTokenDailyLimit`、`guardSetStrictMode`、`proposeWeightChange`、`mintAgentIdentity`、`withdrawDepositTo`。账户不允许自调用，所以这些操作用 passkey 做不了，只能由 ECDSA 钥匙做。另有 2 个函数是 `onlyOwnerOrSelf`。
+- owner 地址还用于：工厂计算账户地址的 salt、所有 ECDSA 比对、guardian 不得等于 owner 的检查。恢复操作是把 owner 换成新地址并清空 passkey。
+- guardian 是 `address[3]`，P-256 guardian 用哨兵地址加并行的公钥槽表示。
+- 算法只能加不能删：路由 `registerAlgorithm` / `proposeAlgorithm`，守卫 `guardApproveAlgorithm`。
+- 测试里有 91 处以 owner 身份直接调用，分布在 7 个文件。
+
+### 8.3 四个结构问题与顺序
+
+| 序 | 问题 | 为什么现在能做 | 依赖 |
+|---|---|---|---|
+| 1 | 管理操作改为经签名验证后自调用，不再认 EOA 直接调用 | 与选哪种算法无关；Soul Wallet、Argent 已是这种形态 | 无 |
+| 2 | owner 与 guardian 的表示从"地址"改为"钥匙引用" | 8141 的声明、ERC-7913（Final）都是"验证器 + 钥匙"的形状，这个形状已稳定 | 第 1 项 |
+| 3 | 决定下一版删除哪些算法分支 | 无存量用户，删除没有迁移成本 | 第 1、2 项 |
+| 4 | 为后量子钥匙预留位置（存 32 字节钥匙哈希，验证器为外部合约） | 位置的形状已稳定；填哪个算法等参数冻结 | 第 2 项 |
+
+Extension 是否合并回主合约：等 OP 上 64 KiB 上限生效再议，现在不动。
+
+### 8.4 需要 Jason 定的三件事
+
+1. **管理操作用什么级别的授权。** 管理操作没有金额，不落在 T1/T2/T3 的金额分级里。可选：一律按最高级；按操作分级（如降低限额从宽、换钥匙从严）；沿用现有 timelock。建议：一律最高级，并保留现有 timelock。
+2. **owner 的表示用哪种。** 可选见 4.1。建议："验证器地址 + 32 字节钥匙"，与 ERC-7913 和 8141 同形。
+3. **下一版删哪些。** 删 ECDSA 会同时带走：0x02、0x06、0x01（三重签名里的 owner ECDSA 绑定）、加权签名的 ECDSA 分量、ECDSA 会话密钥、T3 的 ECDSA guardian。留下的是 passkey（0x03）、passkey + DVT（0x09）、passkey + DVT + P-256 guardian（0x0a）、P-256 会话。注意留下的仍全是经典算法；删 ECDSA 缩小的是攻击面，不等于抗量子。
+
+### 8.5 跨仓库影响（第 2、3 项落地时）
+
+- kms：owner 钥匙现为 secp256k1；`isValidOwnerAuth` 的 tag 0x01。
+- dvt：owner-gate 调用 `isValidOwnerAuth`。
+- sdk：`createAccount` 参数、签名编码。
