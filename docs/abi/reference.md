@@ -39,6 +39,11 @@ Authoritative, auto-generated reference for every external/public function, even
 - [IERC8004ValidationRegistry](#ierc8004validationregistry) — `src/interfaces/IERC8004ValidationRegistry.sol`
 - [RailgunParser](#railgunparser) — `src/parsers/RailgunParser.sol`
 - [UniswapV3Parser](#uniswapv3parser) — `src/parsers/UniswapV3Parser.sol`
+- [IKeyVerifier](#ikeyverifier) — `src/pq/IKeyVerifier.sol`
+- [LeanSphincsKeyVerifier](#leansphincskeyverifier) — `src/pq/LeanSphincsKeyVerifier.sol`
+- [PQAccount](#pqaccount) — `src/pq/PQAccount.sol`
+- [PQAccountFactory](#pqaccountfactory) — `src/pq/PQAccountFactory.sol`
+- [LeanSphincs](#leansphincs) — `src/pq/vendor/LeanSphincs.sol`
 - [AgentRegistry](#agentregistry) — `src/registries/AgentRegistry.sol`
 - [AlgTierLib](#algtierlib) — `src/utils/AlgTierLib.sol`
 - [CommitteeBLSLib](#committeeblslib) — `src/utils/CommitteeBLSLib.sol`
@@ -4916,6 +4921,479 @@ Authoritative, auto-generated reference for every external/public function, even
 |---|---|---|
 | `token` | `address` | ERC20 token address being spent (address(0) = not applicable) |
 | `amount` | `uint256` | Amount of token being spent in token native units (0 = not applicable) |
+
+## IKeyVerifier
+
+- **Source:** `src/pq/IKeyVerifier.sol`
+- **Functions:** 1 · **Events:** 0 · **Errors:** 0
+- **Title:** IKeyVerifier
+- A signature verifier for one algorithm. The account stores (verifier, keyId) and asks         "did this key sign this hash" without knowing the algorithm.
+
+### Function selector index
+
+| selector | function | mutability | access | notice |
+|---|---|---|---|---|
+| `0xde12c640` | `verify(bytes32,bytes32,bytes)` | view | — |  |
+
+### Functions
+
+#### `verify(bytes32 keyId, bytes32 hash, bytes sig)`
+
+`0xde12c640` · view · access: —
+
+| param | type | description |
+|---|---|---|
+| `keyId` | `bytes32` |  |
+| `hash` | `bytes32` |  |
+| `sig` | `bytes` |  |
+
+| returns | type | description |
+|---|---|---|
+| `ok` | `bool` | true iff `sig` is a valid signature over `hash` by the key identified by `keyId` |
+| `nextKey` | `bytes32` | for one-time schemes, the id of the key that replaces `keyId` after this                 signature; bytes32(0) for stateless schemes (the key does not change) |
+
+## LeanSphincsKeyVerifier
+
+- **Source:** `src/pq/LeanSphincsKeyVerifier.sol`
+- **Functions:** 2 · **Events:** 0 · **Errors:** 1
+- **Title:** LeanSphincsKeyVerifier
+- Stateless IKeyVerifier for the vendored leanSPHINCS verifier. Public key, as `sphincs.keygen` returns it (`test/pq/upstream/sphincs.py`): 36 bytes, `P \|\| root`, each half 18 bytes. `keyId` is `keccak256` of those 36 bytes. Signature blob, exactly 5682 bytes:   [0, 36)     public key `P \|\| root`   [36, 5682)  leanSPHINCS signature (5646 bytes; the `sig` argument of `LeanSphincs.verify`) Message. Upstream signs a 36-byte message: `m0` is bytes 0..31 and `m1` is bytes 32..35 left-aligned in a word (`LeanSphincs.sol`). This adapter embeds the 32-byte account `hash` as that message with a zero tail: `m0 = hash`, `m1 = 0`. The map is injective, and it is the encoding upstream already requires (the four message bytes live at the top of `m1`; the low 28 bytes must be zero or the signature is rejected). Domain separation stays inside the verifier. The message digest is `keccak256(R \|\| P \|\| root \|\| 0x00 \|\| 40 \|\| context \|\| m)` with `context = "leanSPHINCS:n18:h5.5.18:k16a10w16v36T340"` (`sphincs.py` `FRAME`, `LeanSphincs.sol` digest block). A second tag in the four tail bytes would be a different message from the one upstream defines, so it is not added. `nextKey` is always zero: leanSPHINCS is stateless. Malformed blobs return `(false, 0)` and do not revert. The constructor rejects a verifier address that has no code.
+
+### Function selector index
+
+| selector | function | mutability | access | notice |
+|---|---|---|---|---|
+| `0x2b7ac3f3` | `verifier()` | view | — |  |
+| `0xde12c640` | `verify(bytes32,bytes32,bytes)` | view | — |  |
+
+### Functions
+
+#### `verifier()`
+
+`0x2b7ac3f3` · view · access: —
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `address` |  |
+
+#### `verify(bytes32 keyId, bytes32 hash, bytes sig)`
+
+`0xde12c640` · view · access: —
+
+| param | type | description |
+|---|---|---|
+| `keyId` | `bytes32` |  |
+| `hash` | `bytes32` |  |
+| `sig` | `bytes` |  |
+
+| returns | type | description |
+|---|---|---|
+| `ok` | `bool` | true iff `sig` is a valid signature over `hash` by the key identified by `keyId` |
+| `nextKey` | `bytes32` | for one-time schemes, the id of the key that replaces `keyId` after this                 signature; bytes32(0) for stateless schemes (the key does not change) |
+
+### Errors
+
+| selector | error |
+|---|---|
+| `0x033d014d` | `EmptyVerifier()` |
+
+## PQAccount
+
+- **Source:** `src/pq/PQAccount.sol`
+- **Functions:** 22 · **Events:** 6 · **Errors:** 14
+- **Title:** PQAccount — PROTOTYPE post-quantum ERC-4337 account (experiment, never deployed)
+- The "owner" is a key reference (rootVerifier, rootKeyId) instead of an EOA. There is no         owner address anywhere: validateUserOp asks IKeyVerifier(rootVerifier) whether `keyId`         signed the userOpHash, so the account stays agnostic of the signature algorithm         (leanSPHINCS via LeanSphincsKeyVerifier; any other scheme can sit behind the interface).
+
+### Function selector index
+
+| selector | function | mutability | access | notice |
+|---|---|---|---|---|
+| `0x4a58db19` | `addDeposit()` | payable | — |  |
+| `0x173b7a3c` | `cancelRootKeyRotation()` | nonpayable | onlySelf |  |
+| `0xd5478ccd` | `confirmRootKeyRotation(bytes)` | nonpayable | — | Prove that the pending key can sign. Callable by ANYONE (the proof is the         authorisation); sent as its own transaction because a second post-quantum signature         does not fit next to the root signature in one UserOp (ERC-7562: 8,192 bytes). |
+| `0xb0d691fe` | `entryPoint()` | view | — | EntryPoint (set once in the implementation's constructor; EIP-1167         clones read the immutable from the implementation's bytecode, so all clones share it). |
+| `0xb61d27f6` | `execute(address,uint256,bytes)` | nonpayable | onlyEntryPoint, nonReentrant | Execute a single call. Callable ONLY by the EntryPoint. |
+| `0x47e1da2a` | `executeBatch(address[],uint256[],bytes[])` | nonpayable | onlyEntryPoint, nonReentrant | Execute a batch of calls. Callable ONLY by the EntryPoint. |
+| `0x38212c6c` | `executeRootKeyRotation()` | nonpayable | — | Execute a pending, confirmed rotation. Callable by ANYONE, but only after         ROTATION_TIMELOCK. |
+| `0xc399ec88` | `getDeposit()` | view | — |  |
+| `0x7ceab3b1` | `guard()` | view | — | The account's own immutable spending guard, deployed in initialize(). |
+| `0x3847c084` | `guardDecreaseDailyLimit(uint256)` | nonpayable | onlySelf | Tighten the guard's ETH daily limit (monotonic: can only decrease). Self-call only. |
+| `0xb7c1d527` | `initialize(address,bytes32,uint256,uint256)` | nonpayable | — | One-time initializer, called by the factory right after cloning. |
+| `0x1e6c6dc6` | `pendingKeyId()` | view | — |  |
+| `0xded7d48a` | `proposeRootKeyRotation(bytes32)` | nonpayable | onlySelf | Propose a new root key id (same verifier). Only one pending proposal at a time. |
+| `0xd359d3f9` | `rootKeyId()` | view | — |  |
+| `0xe4c0b80b` | `rootVerifier()` | view | — | Root key reference: (verifier contract, key id inside that verifier).         rootVerifier is written once in initialize() and never changes. |
+| `0x9f6e6330` | `ROTATION_TIMELOCK()` | view | — | Timelock between proposing and executing a root key rotation. |
+| `0x8ef38710` | `rotationConfirmed()` | view | — | True once the pending key has proven possession (confirmRootKeyRotation). |
+| `0xdf4d4804` | `rotationDigest()` | view | — | Digest the pending key must sign to prove possession. Bound to chain, account,         the current and the pending key id, and this proposal's timestamp. |
+| `0xc1036e02` | `rotationPending()` | view | — |  |
+| `0x63c8e81a` | `rotationProposedAt()` | view | — |  |
+| `0x19822f7c` | `validateUserOp((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes),bytes32,uint256)` | nonpayable | onlyEntryPoint | ERC-4337 validation. Returns 0 on success. |
+| `0x4d44560d` | `withdrawDepositTo(address,uint256)` | nonpayable | onlySelf | Withdraw part of the account's EntryPoint deposit. Self-call only. |
+
+### Functions
+
+#### `addDeposit()`
+
+`0x4a58db19` · payable · access: —
+
+#### `cancelRootKeyRotation()`
+
+`0x173b7a3c` · nonpayable · access: onlySelf
+
+#### `confirmRootKeyRotation(bytes proof)`
+
+`0xd5478ccd` · nonpayable · access: —
+
+> Prove that the pending key can sign. Callable by ANYONE (the proof is the         authorisation); sent as its own transaction because a second post-quantum signature         does not fit next to the root signature in one UserOp (ERC-7562: 8,192 bytes).
+
+| param | type | description |
+|---|---|---|
+| `proof` | `bytes` |  |
+
+#### `entryPoint()`
+
+`0xb0d691fe` · view · access: —
+
+> EntryPoint (set once in the implementation's constructor; EIP-1167         clones read the immutable from the implementation's bytecode, so all clones share it).
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `address` |  |
+
+#### `execute(address dest, uint256 value, bytes func)`
+
+`0xb61d27f6` · nonpayable · access: onlyEntryPoint, nonReentrant
+
+> Execute a single call. Callable ONLY by the EntryPoint.
+
+*@dev* Every value-bearing call is metered through the guard's daily limit first.
+
+| param | type | description |
+|---|---|---|
+| `dest` | `address` |  |
+| `value` | `uint256` |  |
+| `func` | `bytes` |  |
+
+#### `executeBatch(address[] dest, uint256[] value, bytes[] func)`
+
+`0x47e1da2a` · nonpayable · access: onlyEntryPoint, nonReentrant
+
+> Execute a batch of calls. Callable ONLY by the EntryPoint.
+
+| param | type | description |
+|---|---|---|
+| `dest` | `address[]` |  |
+| `value` | `uint256[]` |  |
+| `func` | `bytes[]` |  |
+
+#### `executeRootKeyRotation()`
+
+`0x38212c6c` · nonpayable · access: —
+
+> Execute a pending, confirmed rotation. Callable by ANYONE, but only after         ROTATION_TIMELOCK.
+
+#### `getDeposit()`
+
+`0xc399ec88` · view · access: —
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `uint256` |  |
+
+#### `guard()`
+
+`0x7ceab3b1` · view · access: —
+
+> The account's own immutable spending guard, deployed in initialize().
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `address` |  |
+
+#### `guardDecreaseDailyLimit(uint256 newLimit)`
+
+`0x3847c084` · nonpayable · access: onlySelf
+
+> Tighten the guard's ETH daily limit (monotonic: can only decrease). Self-call only.
+
+| param | type | description |
+|---|---|---|
+| `newLimit` | `uint256` |  |
+
+#### `initialize(address verifier, bytes32 keyId, uint256 dailyLimit, uint256 minDailyLimit)`
+
+`0xb7c1d527` · nonpayable · access: —
+
+> One-time initializer, called by the factory right after cloning.
+
+*@dev* Deploys the account's own guard bound to address(this), exactly like the production      account (a dedicated AAStarGlobalGuard; token limits are out of scope for this prototype).
+
+| param | type | description |
+|---|---|---|
+| `verifier` | `address` |  |
+| `keyId` | `bytes32` |  |
+| `dailyLimit` | `uint256` |  |
+| `minDailyLimit` | `uint256` |  |
+
+#### `pendingKeyId()`
+
+`0x1e6c6dc6` · view · access: —
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `bytes32` |  |
+
+#### `proposeRootKeyRotation(bytes32 newKeyId)`
+
+`0xded7d48a` · nonpayable · access: onlySelf
+
+> Propose a new root key id (same verifier). Only one pending proposal at a time.
+
+| param | type | description |
+|---|---|---|
+| `newKeyId` | `bytes32` |  |
+
+#### `rootKeyId()`
+
+`0xd359d3f9` · view · access: —
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `bytes32` |  |
+
+#### `rootVerifier()`
+
+`0xe4c0b80b` · view · access: —
+
+> Root key reference: (verifier contract, key id inside that verifier).         rootVerifier is written once in initialize() and never changes.
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `address` |  |
+
+#### `ROTATION_TIMELOCK()`
+
+`0x9f6e6330` · view · access: —
+
+> Timelock between proposing and executing a root key rotation.
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `uint256` |  |
+
+#### `rotationConfirmed()`
+
+`0x8ef38710` · view · access: —
+
+> True once the pending key has proven possession (confirmRootKeyRotation).
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `bool` |  |
+
+#### `rotationDigest()`
+
+`0xdf4d4804` · view · access: —
+
+> Digest the pending key must sign to prove possession. Bound to chain, account,         the current and the pending key id, and this proposal's timestamp.
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `bytes32` |  |
+
+#### `rotationPending()`
+
+`0xc1036e02` · view · access: —
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `bool` |  |
+
+#### `rotationProposedAt()`
+
+`0x63c8e81a` · view · access: —
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `uint256` |  |
+
+#### `validateUserOp((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes) userOp, bytes32 userOpHash, uint256 missingAccountFunds)`
+
+`0x19822f7c` · nonpayable · access: onlyEntryPoint
+
+> ERC-4337 validation. Returns 0 on success.
+
+*@dev* A reverting or non-conforming verifier yields SIG_VALIDATION_FAILED (1), never a      revert — a validation-phase revert would grief the bundler (ERC-7562).
+
+| param | type | description |
+|---|---|---|
+| `userOp` | `(address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)` |  |
+| `userOpHash` | `bytes32` |  |
+| `missingAccountFunds` | `uint256` |  |
+
+| returns | type | description |
+|---|---|---|
+| `validationData` | `uint256` |  |
+
+#### `withdrawDepositTo(address to, uint256 amount)`
+
+`0x4d44560d` · nonpayable · access: onlySelf
+
+> Withdraw part of the account's EntryPoint deposit. Self-call only.
+
+| param | type | description |
+|---|---|---|
+| `to` | `address` |  |
+| `amount` | `uint256` |  |
+
+### Events
+
+| topic0 | event |
+|---|---|
+| `0x4482101800a5c2e900f4156e57e05e19ffd7b366cde579553d723fd3abb2180e` | `DepositWithdrawn(address,uint256)` |
+| `0xd538e54ca21816de759b4cf4b6d0e32aed3b13e4151cf18a07f91ecf6e0c90f6` | `Initialized(address,bytes32,address,uint256,uint256)` |
+| `0xe5b188abac17d93d6383790ea2f13d0056858a9af8aad53b12c9303c35e0a42f` | `RootKeyRotated(bytes32,bytes32)` |
+| `0x8d032b135cb482bd1974d2b7a9f0feca1cce1750205c988cacc000f493903f7e` | `RootKeyRotationCancelled(bytes32)` |
+| `0x629971c207c533f308b857e5a5bc167ba7fb3f59703c55998775733726ad4851` | `RootKeyRotationConfirmed(bytes32)` |
+| `0xd3b071f2790b72c9d550f3f9225d4d1312a9db8c6a8a6d8da4603dc43cee4b16` | `RootKeyRotationProposed(bytes32,uint256)` |
+
+### Errors
+
+| selector | error |
+|---|---|
+| `0x0dc149f0` | `AlreadyInitialized()` |
+| `0xa24a13a6` | `ArrayLengthMismatch()` |
+| `0xbabbd7de` | `InvalidPossessionProof()` |
+| `0x6116966c` | `NoPendingRotation()` |
+| `0xd663742a` | `NotEntryPoint()` |
+| `0x29c3b7ee` | `NotSelf()` |
+| `0xab143c06` | `Reentrancy()` |
+| `0x1569865b` | `RotationAlreadyConfirmed()` |
+| `0xbd3ccc94` | `RotationAlreadyPending()` |
+| `0x7d51dbf2` | `RotationNotConfirmed()` |
+| `0xc07fdacf` | `RotationTimelockNotExpired(uint256)` |
+| `0xc5a82eda` | `VerifierHasNoCode()` |
+| `0x350c82d7` | `ZeroKeyId()` |
+| `0x4a8bdce3` | `ZeroVerifier()` |
+
+## PQAccountFactory
+
+- **Source:** `src/pq/PQAccountFactory.sol`
+- **Functions:** 4 · **Events:** 1 · **Errors:** 3
+- **Title:** PQAccountFactory — EIP-1167 clone factory for PQAccount (prototype, never deployed)
+- Deploys minimal-proxy clones of a shared PQAccount implementation and calls initialize().         createAccount is deterministic (CREATE2) and idempotent: the salt commits to ALL creation         arguments, and re-calling with the same arguments returns the existing address.
+
+### Function selector index
+
+| selector | function | mutability | access | notice |
+|---|---|---|---|---|
+| `0x359f933d` | `createAccount(address,bytes32,uint256,uint256,uint256)` | nonpayable | — | Deploy (or return the existing) account for a key reference + guard config. |
+| `0xb0d691fe` | `entryPoint()` | view | — | EntryPoint v0.7 used for every created account (baked into the implementation). |
+| `0x503edb6f` | `getAddress(address,bytes32,uint256,uint256,uint256)` | view | — | Counterfactual address for a given creation config — matches createAccount exactly. |
+| `0x5c60da1b` | `implementation()` | view | — | Shared implementation all clones point to (deployed separately, injected here). |
+
+### Functions
+
+#### `createAccount(address verifier, bytes32 keyId, uint256 dailyLimit, uint256 minDailyLimit, uint256 salt)`
+
+`0x359f933d` · nonpayable · access: —
+
+> Deploy (or return the existing) account for a key reference + guard config.
+
+| param | type | description |
+|---|---|---|
+| `verifier` | `address` | Root verifier contract (must have code; checked again in initialize) |
+| `keyId` | `bytes32` | Root key id inside the verifier (non-zero) |
+| `dailyLimit` | `uint256` | Guard ETH daily spending limit in wei (0 = unlimited) |
+| `minDailyLimit` | `uint256` | Floor for guardDecreaseDailyLimit (0 = no floor) |
+| `salt` | `uint256` | User-chosen CREATE2 salt; combined with all other args below |
+
+| returns | type | description |
+|---|---|---|
+| `account` | `address` |  |
+
+#### `entryPoint()`
+
+`0xb0d691fe` · view · access: —
+
+> EntryPoint v0.7 used for every created account (baked into the implementation).
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `address` |  |
+
+#### `getAddress(address verifier, bytes32 keyId, uint256 dailyLimit, uint256 minDailyLimit, uint256 salt)`
+
+`0x503edb6f` · view · access: —
+
+> Counterfactual address for a given creation config — matches createAccount exactly.
+
+| param | type | description |
+|---|---|---|
+| `verifier` | `address` |  |
+| `keyId` | `bytes32` |  |
+| `dailyLimit` | `uint256` |  |
+| `minDailyLimit` | `uint256` |  |
+| `salt` | `uint256` |  |
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `address` |  |
+
+#### `implementation()`
+
+`0x5c60da1b` · view · access: —
+
+> Shared implementation all clones point to (deployed separately, injected here).
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `address` |  |
+
+### Events
+
+| topic0 | event |
+|---|---|
+| `0x53b1ae664a211872d6c12cc55b117a1995ccea2307ce22b29c64e285a3ee1ebf` | `AccountCreated(address,address,bytes32,uint256)` |
+
+### Errors
+
+| selector | error |
+|---|---|
+| `0xb06ebf3d` | `FailedDeployment()` |
+| `0x16ec23b0` | `ImplementationRequired()` |
+| `0xcf479181` | `InsufficientBalance(uint256,uint256)` |
+
+## LeanSphincs
+
+- **Source:** `src/pq/vendor/LeanSphincs.sol`
+- **Functions:** 1 · **Events:** 0 · **Errors:** 0
+- Verifies a 5646-byte signature. `P` and `root` are the halves of the public key, 18 bytes each, at the start of their words: the 14 bytes after them must be zero, or the signature is rejected. The message m is 36 bytes: `m0` its bytes 0 to 31, `m1` its bytes 32 to 35 at the start of their word, whose 28 low bytes must be zero, or the signature is rejected.
+
+### Function selector index
+
+| selector | function | mutability | access | notice |
+|---|---|---|---|---|
+| `0xf2fd7e98` | `verify(bytes32,bytes32,bytes32,bytes32,bytes)` | pure | — |  |
+
+### Functions
+
+#### `verify(bytes32 P, bytes32 root, bytes32 m0, bytes32 m1, bytes sig)`
+
+`0xf2fd7e98` · pure · access: —
+
+| param | type | description |
+|---|---|---|
+| `P` | `bytes32` |  |
+| `root` | `bytes32` |  |
+| `m0` | `bytes32` |  |
+| `m1` | `bytes32` |  |
+| `sig` | `bytes` |  |
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `bool` |  |
 
 ## AgentRegistry
 
