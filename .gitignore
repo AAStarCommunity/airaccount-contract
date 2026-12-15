@@ -31,3 +31,7 @@ deploy-*.log
 e2e-*.log
 broadcast/
 docs/e2e/runs/
+
+# Third-party reference repos (read-only; see vendor/README.md for sources and commits)
+/vendor/*
+!/vendor/README.md
