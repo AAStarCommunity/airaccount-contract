@@ -49,13 +49,12 @@
 
 | 编号 | 内容 | 状态（2026-12-15） |
 |---|---|---|
-| airaccount-contract#295 | ecrecover 不再写死 3,000 gas | 已批准，未合并 |
-| airaccount-contract#296 | 调研记录 | 已批准，未合并 |
-| airaccount-contract#297 | 设计稿 v1 | 已批准，未合并 |
-| airaccount-contract#298 | 设计稿 v1.1 加 vendor 清单 | 已批准，未合并 |
-| airaccount-contract#299 | 本目录的第一版归档 | 已批准，未合并 |
-| airaccount-contract#300 | 原型 | 待评审 |
+| airaccount-contract#295 | ecrecover 不再写死 3,000 gas | 已合并 |
+| airaccount-contract#296–#299 | 调研记录、设计稿 v1 和 v1.1、本目录第一版归档 | 已合并 |
+| airaccount-contract#300 | 原型 | 已合并 |
+| airaccount-contract#301 | 设计稿 v1.2 | 待评审 |
+| airaccount-contract#302 | 原型补测：真实签名的根钥匙轮换 | 待评审 |
+| AirAccount#232 | 换绑 passkey 未绑定新公钥；确认线上镜像的 strict 状态 | 开着 |
 | AirAccount#230 | TEE 内实测 leanSPHINCS | 开着 |
 | AirAccount#231 | TEE 内一次性签名状态的实验 | 开着 |
 
-#299 包含 #296、#297、#298 的全部内容并重新归档；v1.2 的修订在 #299 之上另开 PR。
