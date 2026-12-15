@@ -52,13 +52,16 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x150b7a02` | `onERC721Received(address,address,uint256,bytes)` | AAStarAirAccountV7 |
 | `0x1626ba7e` | `isValidSignature(bytes32,bytes)` | AAStarAirAccountV7 |
 | `0x17253640` | `getAddressWithDefaults(address,uint256,address,address,uint256)` | AAStarAirAccountFactoryV7 |
+| `0x173b7a3c` | `cancelRootKeyRotation()` | PQAccount |
 | `0x173bf7da` | `postCheck(bytes)` | IERC7579Hook |
 | `0x17d8ec7f` | `factoryAdmin()` | AAStarAirAccountFactoryV7 |
 | `0x19822f7c` | `validateUserOp((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes),bytes32,uint256)` | AAStarAirAccountV7 |
 | `0x19822f7c` | `validateUserOp((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes),bytes32,uint256)` | AirAccountDelegate |
+| `0x19822f7c` | `validateUserOp((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes),bytes32,uint256)` | PQAccount |
 | `0x1aa3a008` | `register()` | IERC8004IdentityRegistry |
 | `0x1b69dc5f` | `tokenConfigs(address)` | AAStarGlobalGuard |
 | `0x1b7cabd6` | `getSummary(uint256,address[],string)` | IERC8004ValidationRegistry |
+| `0x1e6c6dc6` | `pendingKeyId()` | PQAccount |
 | `0x1e85f051` | `registeredKeys(bytes32)` | AAStarBLSKeyRegistry |
 | `0x1eadabce` | `decreaseTokenDailyLimit(address,uint256)` | AAStarGlobalGuard |
 | `0x20617b94` | `cancelRecoveryWithSig(uint8,bytes)` | AirAccountExtension |
@@ -82,6 +85,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x293e07f2` | `setAgentWallet(uint256,address,address,bytes)` | IAirAccountAgent |
 | `0x2a88a496` | `todaySpent()` | AAStarGlobalGuard |
 | `0x2b690ea6` | `createAgentAccount(address,bytes32,address,bytes,bytes,uint48,uint256)` | AAStarAirAccountFactoryV7 |
+| `0x2b7ac3f3` | `verifier()` | LeanSphincsKeyVerifier |
 | `0x2c364ef6` | `moduleManagementNonce()` | AAStarAirAccountV7 |
 | `0x2d1ef5ae` | `setAgentWallet(uint256,address,uint256,bytes)` | IERC8004IdentityRegistry |
 | `0x2dd81133` | `validateSignatures((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)[],bytes)` | AAStarBLSAggregator |
@@ -100,10 +104,13 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x353f0860` | `mintAgentIdentity(address,string)` | IAirAccountAgent |
 | `0x35905bb0` | `executeWeightChange()` | AirAccountExtension |
 | `0x35905bb0` | `executeWeightChange()` | IAirAccountAgent |
+| `0x359f933d` | `createAccount(address,bytes32,uint256,uint256,uint256)` | PQAccountFactory |
 | `0x36f107c1` | `finalizeSetup()` | AAStarValidator |
 | `0x3812fa00` | `approveRescue()` | AirAccountDelegate |
+| `0x38212c6c` | `executeRootKeyRotation()` | PQAccount |
 | `0x3847c084` | `guardDecreaseDailyLimit(uint256)` | AAStarAirAccountBase |
 | `0x3847c084` | `guardDecreaseDailyLimit(uint256)` | AAStarAirAccountV7 |
+| `0x3847c084` | `guardDecreaseDailyLimit(uint256)` | PQAccount |
 | `0x387b9436` | `dailySpent(uint256)` | AAStarGlobalGuard |
 | `0x3881ca82` | `grantSession(address,address,(uint48,address,bytes4,bool,uint16,uint32,address[],bytes4[]),bytes)` | SessionKeyValidator |
 | `0x392e53cd` | `isInitialized()` | AirAccountDelegate |
@@ -134,9 +141,11 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x47e1da2a` | `executeBatch(address[],uint256[],bytes[])` | AAStarAirAccountBase |
 | `0x47e1da2a` | `executeBatch(address[],uint256[],bytes[])` | AAStarAirAccountV7 |
 | `0x47e1da2a` | `executeBatch(address[],uint256[],bytes[])` | AirAccountDelegate |
+| `0x47e1da2a` | `executeBatch(address[],uint256[],bytes[])` | PQAccount |
 | `0x4a58db19` | `addDeposit()` | AAStarAirAccountBase |
 | `0x4a58db19` | `addDeposit()` | AAStarAirAccountV7 |
 | `0x4a58db19` | `addDeposit()` | AirAccountDelegate |
+| `0x4a58db19` | `addDeposit()` | PQAccount |
 | `0x4ab3ca99` | `revokeFeedback(uint256,uint64)` | IERC8004ReputationRegistry |
 | `0x4bc15d2b` | `executeModuleInstall(bytes)` | AirAccountExtension |
 | `0x4bc15d2b` | `executeModuleInstall(bytes)` | IAirAccountAgent |
@@ -146,6 +155,8 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x4d44560d` | `withdrawDepositTo(address,uint256)` | AAStarAirAccountBase |
 | `0x4d44560d` | `withdrawDepositTo(address,uint256)` | AAStarAirAccountV7 |
 | `0x4d44560d` | `withdrawDepositTo(address,uint256)` | AirAccountDelegate |
+| `0x4d44560d` | `withdrawDepositTo(address,uint256)` | PQAccount |
+| `0x503edb6f` | `getAddress(address,bytes32,uint256,uint256,uint256)` | PQAccountFactory |
 | `0x511fd45a` | `cancelProposal(uint8)` | AAStarValidator |
 | `0x54387ad7` | `guardianCount()` | AAStarAirAccountBase |
 | `0x54387ad7` | `guardianCount()` | AAStarAirAccountV7 |
@@ -156,6 +167,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x56dc31d0` | `parserRegistry()` | AirAccountExtension |
 | `0x57f252cc` | `buildGrantHash(address,address,(uint48,address,bytes4,bool,uint16,uint32,address[],bytes4[]))` | SessionKeyValidator |
 | `0x5c60da1b` | `implementation()` | AAStarAirAccountFactoryV7 |
+| `0x5c60da1b` | `implementation()` | PQAccountFactory |
 | `0x5dab2420` | `account()` | AAStarGlobalGuard |
 | `0x5f9613dd` | `cancelWeightChange()` | AirAccountExtension |
 | `0x5f9613dd` | `cancelWeightChange()` | IAirAccountAgent |
@@ -165,6 +177,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x6352211e` | `ownerOf(uint256)` | IERC8004IdentityRegistry |
 | `0x6352211e` | `ownerOf(uint256)` | AgentRegistry |
 | `0x63756589` | `approveForceExit(address,bytes)` | ForceExitModule |
+| `0x63c8e81a` | `rotationProposedAt()` | PQAccount |
 | `0x642c7989` | `modifyTierLimitsWithMixedGuardians(uint256,uint256,uint256,uint8[],bytes[])` | AirAccountExtension |
 | `0x65a8613c` | `validate(bytes32,bytes)` | IAAStarAlgorithm |
 | `0x65a8613c` | `validate(bytes32,bytes)` | AAStarBLSKeyRegistry |
@@ -204,6 +217,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x7ceab3b1` | `guard()` | AAStarAirAccountBase |
 | `0x7ceab3b1` | `guard()` | AAStarAirAccountV7 |
 | `0x7ceab3b1` | `guard()` | AirAccountExtension |
+| `0x7ceab3b1` | `guard()` | PQAccount |
 | `0x7da6ac0d` | `revokeAgent(address)` | AgentRegistry |
 | `0x7dcaa59a` | `sessionStates(address,address)` | SessionKeyValidator |
 | `0x7ee76082` | `proposeRecovery(address)` | AirAccountExtension |
@@ -246,6 +260,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x8dbbce84` | `pendingModuleInstall()` | IAirAccountAgent |
 | `0x8dd7712f` | `executeUserOp((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes),bytes32)` | AAStarAirAccountV7 |
 | `0x8ea42286` | `register(string,(string,bytes)[])` | IERC8004IdentityRegistry |
+| `0x8ef38710` | `rotationConfirmed()` | PQAccount |
 | `0x8efdc881` | `tier1Limit()` | AAStarAgentStorageLayout |
 | `0x8efdc881` | `tier1Limit()` | AAStarAirAccountBase |
 | `0x8efdc881` | `tier1Limit()` | AAStarAirAccountV7 |
@@ -272,6 +287,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x9c95759d` | `pendingExit(address)` | ForceExitModule |
 | `0x9cfd7cff` | `accountId()` | AAStarAirAccountV7 |
 | `0x9dc6e6b3` | `announceForStealth(address,address,bytes,bytes)` | AirAccountDelegate |
+| `0x9f6e6330` | `ROTATION_TIMELOCK()` | PQAccount |
 | `0xa0790bad` | `initializeAgentAccount(address,address,(address[3],bytes32[3],bytes32[3],uint256,uint8[],uint256,address[],(uint128,uint128,uint256)[],uint256,uint256),address)` | AAStarAirAccountV7 |
 | `0xa0cf00cf` | `isValidOwnerAuth(bytes32,bytes)` | AirAccountExtension |
 | `0xa16a4fa2` | `registerParser(address,address)` | CalldataParserRegistry |
@@ -304,6 +320,8 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0xb0d691fe` | `entryPoint()` | AAStarAirAccountV7 |
 | `0xb0d691fe` | `entryPoint()` | AirAccountDelegate |
 | `0xb0d691fe` | `entryPoint()` | AirAccountExtension |
+| `0xb0d691fe` | `entryPoint()` | PQAccount |
+| `0xb0d691fe` | `entryPoint()` | PQAccountFactory |
 | `0xb14bb914` | `isSessionActive(address,address)` | SessionKeyValidator |
 | `0xb4bd1b1d` | `verifyAgg(address,bool,bytes32,bytes32,uint256,bytes)` | CommitteeBLSLib |
 | `0xb5abc0a2` | `cacheAggregatedKey(bytes32[])` | AAStarBLSKeyRegistry |
@@ -318,8 +336,10 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0xb61d27f6` | `execute(address,uint256,bytes)` | AAStarAirAccountBase |
 | `0xb61d27f6` | `execute(address,uint256,bytes)` | AAStarAirAccountV7 |
 | `0xb61d27f6` | `execute(address,uint256,bytes)` | AirAccountDelegate |
+| `0xb61d27f6` | `execute(address,uint256,bytes)` | PQAccount |
 | `0xb62f72f3` | `executeProposal(uint8)` | AAStarValidator |
 | `0xb6635be6` | `setupComplete()` | AAStarValidator |
+| `0xb7c1d527` | `initialize(address,bytes32,uint256,uint256)` | PQAccount |
 | `0xb88d4fde` | `safeTransferFrom(address,address,uint256,bytes)` | IERC8004IdentityRegistry |
 | `0xbc4d861b` | `getIdentityRegistry()` | IERC8004ReputationRegistry |
 | `0xbc4d861b` | `getIdentityRegistry()` | IERC8004ValidationRegistry |
@@ -327,6 +347,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0xbd382b40` | `FACTORY_VERSION()` | AAStarAirAccountFactoryV7 |
 | `0xbd8e62d6` | `ARB_SYS()` | ForceExitModule |
 | `0xbfa52147` | `sessionStates_p256(address,bytes32)` | SessionKeyValidator |
+| `0xc1036e02` | `rotationPending()` | PQAccount |
 | `0xc19c7050` | `guardAddTokenConfig(address,(uint128,uint128,uint256))` | AAStarAirAccountBase |
 | `0xc19c7050` | `guardAddTokenConfig(address,(uint128,uint128,uint256))` | AAStarAirAccountV7 |
 | `0xc2349ab2` | `appendResponse(uint256,address,uint64,string,bytes32)` | IERC8004ReputationRegistry |
@@ -336,6 +357,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0xc399ec88` | `getDeposit()` | AAStarAirAccountBase |
 | `0xc399ec88` | `getDeposit()` | AAStarAirAccountV7 |
 | `0xc399ec88` | `getDeposit()` | AirAccountDelegate |
+| `0xc399ec88` | `getDeposit()` | PQAccount |
 | `0xc45a0155` | `factory()` | AgentRegistry |
 | `0xc4bb0566` | `p256KeyY()` | AAStarAgentStorageLayout |
 | `0xc4bb0566` | `p256KeyY()` | AAStarAirAccountBase |
@@ -357,6 +379,8 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0xd0771689` | `requiredTier(uint256)` | AAStarAirAccountV7 |
 | `0xd09fdeb3` | `initialize(address,address,(address[3],bytes32[3],bytes32[3],uint256,uint8[],uint256,address[],(uint128,uint128,uint256)[],uint256,uint256),address,bytes32,bytes32)` | AAStarAirAccountV7 |
 | `0xd0f1216f` | `minDailyLimit()` | AAStarGlobalGuard |
+| `0xd359d3f9` | `rootKeyId()` | PQAccount |
+| `0xd5478ccd` | `confirmRootKeyRotation(bytes)` | PQAccount |
 | `0xd5f39488` | `deployer()` | AgentRegistry |
 | `0xd60b347f` | `isInitialized(address)` | ForceExitModule |
 | `0xd60b347f` | `isInitialized(address)` | IERC7579Hook |
@@ -373,9 +397,14 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0xdbaf0cc3` | `tier2Limit()` | AirAccountExtension |
 | `0xdd8d1e3a` | `createAccountWithDefaults(address,uint256,address,bytes,address,bytes,uint256)` | AAStarAirAccountFactoryV7 |
 | `0xddb79b36` | `proposeAlgorithm(uint8,address)` | AAStarValidator |
+| `0xde12c640` | `verify(bytes32,bytes32,bytes)` | IKeyVerifier |
+| `0xde12c640` | `verify(bytes32,bytes32,bytes)` | LeanSphincsKeyVerifier |
+| `0xded7d48a` | `proposeRootKeyRotation(bytes32)` | PQAccount |
+| `0xdf4d4804` | `rotationDigest()` | PQAccount |
 | `0xe0034220` | `computeSetHash(bytes32[])` | AAStarBLSKeyRegistry |
 | `0xe21b38d2` | `isRegisteredAgent(address)` | AgentRegistry |
 | `0xe30c3978` | `pendingOwner()` | AAStarBLSKeyRegistry |
+| `0xe4c0b80b` | `rootVerifier()` | PQAccount |
 | `0xe65f2a7e` | `enroll()` | IAAStarCommitteeValidator |
 | `0xe838cb68` | `accountL2Type(address)` | ForceExitModule |
 | `0xe985e9c5` | `isApprovedForAll(address,address)` | IERC8004IdentityRegistry |
@@ -385,6 +414,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0xf2c298be` | `register(string)` | IERC8004IdentityRegistry |
 | `0xf2d81759` | `getLastIndex(uint256,address)` | IERC8004ReputationRegistry |
 | `0xf2dc691d` | `supportsModule(uint256)` | AAStarAirAccountV7 |
+| `0xf2fd7e98` | `verify(bytes32,bytes32,bytes32,bytes32,bytes)` | LeanSphincs |
 | `0xf2fde38b` | `transferOwnership(address)` | CalldataParserRegistry |
 | `0xf2fde38b` | `transferOwnership(address)` | AAStarBLSKeyRegistry |
 | `0xf2fde38b` | `transferOwnership(address)` | AAStarValidator |
@@ -407,6 +437,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | selector | error | contract |
 |---|---|---|
 | `0x014f5568` | `NodeNotRegistered()` | AAStarBLSKeyRegistry |
+| `0x033d014d` | `EmptyVerifier()` | LeanSphincsKeyVerifier |
 | `0x04bfc93e` | `MaxSelectorsExceeded()` | SessionKeyValidator |
 | `0x07a81bc4` | `InvalidGuardianSignature()` | AAStarAirAccountBase |
 | `0x0819bdcd` | `SignatureExpired()` | AAStarAirAccountFactoryV7 |
@@ -418,6 +449,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x0f5ff7bf` | `AlreadyCancelVoted()` | AAStarAirAccountBase |
 | `0x101f817a` | `AlreadyApproved()` | AAStarAirAccountBase |
 | `0x14d4a4e8` | `OnlySelf()` | AirAccountDelegate |
+| `0x1569865b` | `RotationAlreadyConfirmed()` | PQAccount |
 | `0x16730a70` | `InsufficientGuardianApprovals()` | AAStarAirAccountBase |
 | `0x16bf332d` | `WeightConfigNotInitialized()` | AAStarAirAccountBase |
 | `0x16ec23b0` | `ImplementationRequired()` | AAStarAirAccountFactoryV7 |
@@ -440,6 +472,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x25d2471f` | `AgentKeyRequired()` | AAStarAirAccountFactoryV7 |
 | `0x267f818e` | `TokenCanOnlyDecreaseLimit(address,uint256,uint256)` | AAStarGlobalGuard |
 | `0x275178f8` | `InvalidP256GuardianSignature(uint8)` | AAStarAirAccountBase |
+| `0x29c3b7ee` | `NotSelf()` | PQAccount |
 | `0x2a6f7929` | `ModuleNotInstalled()` | AAStarAirAccountBase |
 | `0x2ae0f83a` | `SessionRevoked_()` | SessionKeyValidator |
 | `0x2c283ef6` | `NotInstalled()` | ForceExitModule |
@@ -451,6 +484,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x311d795a` | `InvalidAgentSignature()` | AgentRegistry |
 | `0x3201dcbc` | `P256KeyAlreadySet()` | AAStarAirAccountBase |
 | `0x33afc34b` | `ModuleInstallProposalExpired()` | AirAccountExtension |
+| `0x350c82d7` | `ZeroKeyId()` | PQAccount |
 | `0x36bf0fb2` | `MinGuardianRequired()` | AAStarAirAccountBase |
 | `0x38a85a8d` | `InvalidOwnerSignature()` | AAStarAirAccountFactoryV7 |
 | `0x390772fc` | `NotAgentOwner()` | AgentRegistry |
@@ -468,6 +502,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x4828eeca` | `ExpiryTooFar()` | SessionKeyValidator |
 | `0x4957e263` | `InsufficientWeight(uint8,uint8,uint8)` | AAStarAirAccountBase |
 | `0x49748684` | `NoRescuePending()` | AirAccountDelegate |
+| `0x4a8bdce3` | `ZeroVerifier()` | PQAccount |
 | `0x4be6321b` | `InvalidSignatureLength()` | AAStarBLSKeyRegistry |
 | `0x4df45e2f` | `PairingFailed()` | AAStarBLSKeyRegistry |
 | `0x4e622dca` | `InsufficientTokenTier(uint8,uint8)` | AAStarGlobalGuard |
@@ -487,6 +522,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x595c9732` | `NotBoundAccount()` | SessionKeyValidator |
 | `0x5a30e744` | `VelocityLimitExceeded()` | SessionKeyValidator |
 | `0x5fc483c5` | `OnlyOwner()` | CalldataParserRegistry |
+| `0x6116966c` | `NoPendingRotation()` | PQAccount |
 | `0x6176a928` | `InvalidVelocityWindow()` | SessionKeyValidator |
 | `0x619a04aa` | `AgentKeyCannotBeGuardian2()` | AAStarAirAccountFactoryV7 |
 | `0x63ce4efa` | `UnsupportedInnerSelector()` | AAStarAirAccountV7 |
@@ -503,6 +539,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x79429186` | `AlreadyProposed()` | ForceExitModule |
 | `0x79955a10` | `ExpiryInPast()` | SessionKeyValidator |
 | `0x7abd948c` | `HookReverted()` | AAStarAirAccountBase |
+| `0x7d51dbf2` | `RotationNotConfirmed()` | PQAccount |
 | `0x7ef81e65` | `TokenDailyLimitExceeded(address,uint256,uint256)` | AAStarGlobalGuard |
 | `0x8267d100` | `NoActiveRecovery()` | AAStarAirAccountBase |
 | `0x82d3b471` | `InvalidGuardianSignature(address)` | AirAccountDelegate |
@@ -543,14 +580,18 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0xadbf5bb3` | `DefaultTokenAddressZero(address)` | AAStarAirAccountFactoryV7 |
 | `0xb06ebf3d` | `FailedDeployment()` | AAStarAirAccountFactoryV7 |
 | `0xb891ab5c` | `AggregatedSignatureInvalid()` | AAStarBLSAggregator |
+| `0xbabbd7de` | `InvalidPossessionProof()` | PQAccount |
 | `0xbb849f5a` | `ModuleInstallProposalExists()` | AirAccountExtension |
 | `0xbc5e8e59` | `ReputationRegistryFailed()` | AAStarAirAccountBase |
 | `0xbc9e4ddb` | `TooManySessionKeys()` | SessionKeyValidator |
+| `0xbd3ccc94` | `RotationAlreadyPending()` | PQAccount |
+| `0xc07fdacf` | `RotationTimelockNotExpired(uint256)` | PQAccount |
 | `0xc097dd74` | `NodeSetMismatch()` | AAStarBLSAggregator |
 | `0xc2e5347d` | `EmptyBatch()` | AAStarBLSAggregator |
 | `0xc30fc6f5` | `WeightChangePending()` | AAStarAirAccountBase |
 | `0xc3a55c98` | `UnsupportedChain(uint256)` | ERC8004Addresses |
 | `0xc4a123df` | `ParserAlreadyRegistered()` | CalldataParserRegistry |
+| `0xc5a82eda` | `VerifierHasNoCode()` | PQAccount |
 | `0xc6103c49` | `UnsupportedL2Type()` | ForceExitModule |
 | `0xcae1d956` | `OnlyGuardian()` | AirAccountDelegate |
 | `0xcc9741af` | `TokenConfigLengthMismatch()` | AAStarAirAccountFactoryV7 |
@@ -631,11 +672,14 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x3a2c7fffc2cba7582c690e3b82c453ea02a308326a98a3ad7576c606336409fb` | `URIUpdated(uint256,string,address)` | IERC8004IdentityRegistry |
 | `0x3e6e8da9cdbaf0d18a1123306c76e088d32bb5e76edabe32eaaa4ba7a50adb37` | `RecoveryApproved(address,address,uint256,uint8)` | AAStarAirAccountBase |
 | `0x42c4105e67e78337e7a891b020494a3df6f5c1726fa935c8c4ce74da0110f8be` | `AgentAccountCreated(address,address,address,bytes32,address,uint256)` | AAStarAirAccountFactoryV7 |
+| `0x4482101800a5c2e900f4156e57e05e19ffd7b366cde579553d723fd3abb2180e` | `DepositWithdrawn(address,uint256)` | PQAccount |
 | `0x4bc5a5383386ddc8ca046e71afc9f36199d32d5c29218a10b8ca51def6207fae` | `ExitProposed(address,address,uint256)` | ForceExitModule |
 | `0x530436c3634a98e1e626b0898be2f1e9980cc1bd2a78c07a0aba52d0a48a5059` | `ValidationRequest(address,uint256,string,bytes32)` | IERC8004ValidationRegistry |
+| `0x53b1ae664a211872d6c12cc55b117a1995ccea2307ce22b29c64e285a3ee1ebf` | `AccountCreated(address,address,bytes32,uint256)` | PQAccountFactory |
 | `0x552d086939405f695c847ba78535d10f6cfae97c1dc2ad76193f942cf0266958` | `GuardianAdditionProposed(address,uint256)` | AAStarAirAccountBase |
 | `0x576deb2334d64aacc3de78fdc843b12c4601431d7d7546f8ef6ff413d18ad8e7` | `WeightChangeCancelled()` | AAStarAirAccountBase |
 | `0x60f9f98be64687700419cfa6fdd7877bc88c6daeb10bc664a2be9fdd6b0c7921` | `RecoveryExecuted(address,address)` | AAStarAirAccountBase |
+| `0x629971c207c533f308b857e5a5bc167ba7fb3f59703c55998775733726ad4851` | `RootKeyRotationConfirmed(bytes32)` | PQAccount |
 | `0x6a4a61743519c9d648a14e6493f47dbe3ff1aa29e7785c96c8326a205e58febc` | `NewFeedback(uint256,address,uint64,int128,uint8,string,string,string,string,string,bytes32)` | IERC8004ReputationRegistry |
 | `0x6e99c95ca3414e583b08f30efab85091680a5ae2a7714aa07330fb11fda8e8d9` | `P256SessionGranted(address,bytes32,(uint48,address,bytes4,bool,uint16,uint32,address[],bytes4[]))` | SessionKeyValidator |
 | `0x70d0659af0992f8fb991c96aa6a5918129fb57f88068bf35fd6f08fc2d4476f0` | `AlgorithmApproved(uint8)` | AAStarAirAccountBase |
@@ -646,6 +690,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x8a5e1de4fc7c94a4dae42d9295603c882152c403750fcaf0f41babd4f8d8d1ec` | `ExitApproved(address,address,uint256)` | ForceExitModule |
 | `0x8be0079c531659141344cd1fd0a4f28419497f9722a3daafe3b4186f6b6457e0` | `OwnershipTransferred(address,address)` | CalldataParserRegistry |
 | `0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925` | `Approval(address,address,uint256)` | IERC8004IdentityRegistry |
+| `0x8d032b135cb482bd1974d2b7a9f0feca1cce1750205c988cacc000f493903f7e` | `RootKeyRotationCancelled(bytes32)` | PQAccount |
 | `0x906bd5c1c5ea673fb529dbd288ec03458713a6f811f1abff54c803eb5c13b199` | `RescueCancelled(address)` | AirAccountDelegate |
 | `0x9166f3e5ae2db68b5385784060aa2e9342e45b8afc746b322fe51f18d19d474b` | `GuardInitialized(address,uint256)` | AAStarAirAccountBase |
 | `0x91c2e943be9b1896a63fd826425c05548b2a5583446fe30c455ed129c89f86a3` | `ExitCancelled(address)` | ForceExitModule |
@@ -671,9 +716,12 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0xcc38ba2cfec1b0490c82910f656d4b894eddfef357e942ddb413e461ac0fc475` | `DelegateInitialized(address,address,address,address)` | AirAccountDelegate |
 | `0xcfe045f2bad73057c49e23a745cb13c8b763723eeb93336c01c3bcb32cb1fc91` | `TierLimitsSet(uint256,uint256)` | AAStarAirAccountBase |
 | `0xd21d0b289f126c4b473ea641963e766833c2f13866e4ff480abd787c100ef123` | `ModuleInstalled(uint256,address)` | AAStarAirAccountBase |
+| `0xd3b071f2790b72c9d550f3f9225d4d1312a9db8c6a8a6d8da4603dc43cee4b16` | `RootKeyRotationProposed(bytes32,uint256)` | PQAccount |
+| `0xd538e54ca21816de759b4cf4b6d0e32aed3b13e4151cf18a07f91ecf6e0c90f6` | `Initialized(address,bytes32,address,uint256,uint256)` | PQAccount |
 | `0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef` | `Transfer(address,address,uint256)` | IERC8004IdentityRegistry |
 | `0xde59f2818f40d4bea5a9ae67aeb7fa6a9ae51c7618ff74510ddd52ffff8d21bc` | `SetupFinalized()` | AAStarValidator |
 | `0xe23e76c154822a25bd6dd330dcf4f1998f97c4c45cd64ecac9e096f56c2511f7` | `PublicKeyRevoked(bytes32)` | AAStarBLSKeyRegistry |
+| `0xe5b188abac17d93d6383790ea2f13d0056858a9af8aad53b12c9303c35e0a42f` | `RootKeyRotated(bytes32,bytes32)` | PQAccount |
 | `0xeca9cd482b52ddd909a1a2ffcceae1b6dd76b5491ec997d8d9ac05c6426fa344` | `GuardianAdded(uint8,address)` | AAStarAirAccountBase |
 | `0xedd770ee01b7c0ef4f503125eafdc2725536cbf32342dffcaa300d95a7cafce3` | `RecoveryCancelled()` | AAStarAirAccountBase |
 | `0xee0112c63253e47e4ff7403776240bef35d82b6feba08ea6ecb20f8a4ab75e92` | `AgentReputationSubmitted(uint256,address,int128,string)` | AAStarAirAccountBase |
