@@ -6,7 +6,8 @@
 
 - `ethereum/lean-sphincs`、`ethereum/EIPs`、`leanEthereum/leanVM`：用 `gh` 直接读，可核对。
 - Forkcast 的会议纪要：网页是前端渲染，抓不到正文；原始文件在 `ethereum/forkcast` 仓库的 `public/artifacts/<系列>/<日期>/`，可读。
-- `topic-research.pages.dev/topics/eth-post-quantum/`：需要邮箱验证码登录，我读不到。目前只能靠 Jason 贴内容。
+- Jason 的专题仓库 `jhfnetboy/topic-research`（私有，`gh` 可读）：`topics/eth-post-quantum/` 下的 `updates.md`（每日进展）、`article.md`（专题正文）、`watchlist.json`（跟踪的仓库和日程）。机器人每天约 02:10 UTC 提交一次。它是转述，关键数字仍要回到原始仓库核对。
+- `ethlabs-org/PQAI-Accounts`：Ethlabs 的后量子账户原型，官方账户目前能看到的候选。
 
 ## 2026-12-16
 
@@ -27,6 +28,30 @@
 | 同上：其它 | 不设迁移期限。L1 有意不做 ML-DSA 加速，需要 NIST 合规的建议用 SLH-DSA。leanSPHINCS 不会改用 SHA，全协议统一 Keccak。验证 gas 上限 10 万是占位值，Nethermind 的基准建议 30 万。EF 将发布 leanSPHINCS 钥匙的 BIP32 派生标准。签名时间经剪枝后预计约 10 秒 | 同上 |
 
 "20 万到 30 万 gas"和 README 的 461,720 gas 地板价对不上，我没有找到两者口径的说明。
+
+### 官方账户候选的现状（已核对）
+
+`ethlabs-org/PQAI-Accounts` 最近一次提交是 2026-12-06，还停在更早的参数（公钥 32 B、签名 7,740 B、哈希 16 字节），比 EIP-8141 正文落后一代，比 lean-sphincs 当前落后两代。README 写明未经审计、验证器是手写 EVM 汇编、应视为原型。
+
+它的 `SimpleSphincsAccount` 基于 SimpleAccount（EntryPoint v0.9）：一把 leanSPHINCS 钥匙管全部操作，另有一把只能用一次的 ECDSA 应急钥匙；有 `rotateOwnerKey(bytes32)`，没有 timelock 和新钥匙持有证明；同一账户也能发 EIP-8141 帧交易。电话会上说的"官方验证器和官方账户"是否就是这个仓库的后续，我没有找到明确说法。
+
+三处参数对不齐：lean-sphincs 是 6,772 B，EIP-8141 是 5,646 B，PQAI-Accounts 是 7,740 B。专题仓库的日程里记着"leanSPHINCS 与 leanXMSS 参数冻结"预计在 12 月中旬。
+
+### 接下来要看的日期
+
+| 日期 | 事项 |
+|---|---|
+| 2026-12-17 14:00 UTC | ACDE #251，定 Hegotá 范围，含 EIP-8151 是否纳入 |
+| 2026-12-18 前后 | hegota-devnet-1，需带 160 位参数的 leanVM |
+| 2026-12 中旬 | leanSPHINCS 参数冻结（PQAI #2 的说法） |
+| 2026-12 至 2027-01 | EF 部署 leanSPHINCS 验证器（Four Pillars 转述） |
+| 2027-01 | Glamsterdam 主网；Ansgar 认为钱包后量子方案此时上线合理 |
+
+### Jason 的答复（2026-12-16）
+
+- 参数：等。原型暂不换新参数集。
+- 官方验证器和官方账户：持续跟进。
+- 定期查看专题仓库里的后量子进展，有变化就记到本文件，并相应调整设计。
 
 ### 只有转述、我没有核对的
 
