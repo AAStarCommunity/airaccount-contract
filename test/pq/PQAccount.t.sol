@@ -5,6 +5,7 @@ import {Test, console2} from "forge-std/Test.sol";
 import {EntryPoint} from "@account-abstraction/core/EntryPoint.sol";
 import {PackedUserOperation} from "@account-abstraction/interfaces/PackedUserOperation.sol";
 import {IEntryPoint} from "@account-abstraction/interfaces/IEntryPoint.sol";
+import {IStakeManager} from "@account-abstraction/interfaces/IStakeManager.sol";
 import {PQAccount} from "../../src/pq/PQAccount.sol";
 import {PQAccountFactory} from "../../src/pq/PQAccountFactory.sol";
 import {PQSharedGuard} from "../../src/pq/PQSharedGuard.sol";
@@ -117,6 +118,43 @@ contract PQAccountTest is Test {
         account.validateUserOp(op, hash, 0);
     }
 
+    // ─── validateUserOp prefund payment (direct call as EntryPoint) ───
+
+    /// @dev With a VALID signature and non-zero missingAccountFunds, validateUserOp returns 0
+    ///      and the EntryPoint's balance increases by exactly that amount.
+    function test_validateUserOp_validSig_paysPrefund_returns0() public {
+        PackedUserOperation memory op = _userOp(abi.encodeCall(PQAccount.execute, (makeAddr("r"), 0, "")), keyId);
+        bytes32 hash = entryPoint.getUserOpHash(op);
+        uint256 missing = 0.3 ether;
+        uint256 epBalanceBefore = address(entryPoint).balance;
+        vm.prank(address(entryPoint));
+        uint256 result = account.validateUserOp(op, hash, missing);
+        assertEq(result, 0, "valid signature must return 0");
+        assertEq(
+            address(entryPoint).balance - epBalanceBefore,
+            missing,
+            "EntryPoint balance must increase by exactly missingAccountFunds"
+        );
+    }
+
+    /// @dev With an INVALID signature and non-zero missingAccountFunds, validateUserOp returns 1
+    ///      and the amount is STILL paid (so bundler gas estimation works).
+    function test_validateUserOp_invalidSig_paysPrefund_returns1() public {
+        PackedUserOperation memory op = _userOp(abi.encodeCall(PQAccount.execute, (makeAddr("r"), 0, "")), keyId);
+        op.signature = abi.encode(keyId, bytes32(uint256(0xdead))); // invalid
+        bytes32 hash = entryPoint.getUserOpHash(op);
+        uint256 missing = 0.3 ether;
+        uint256 epBalanceBefore = address(entryPoint).balance;
+        vm.prank(address(entryPoint));
+        uint256 result = account.validateUserOp(op, hash, missing);
+        assertEq(result, 1, "invalid signature must return SIG_VALIDATION_FAILED");
+        assertEq(
+            address(entryPoint).balance - epBalanceBefore,
+            missing,
+            "prefund must be paid even when the signature is invalid"
+        );
+    }
+
     // ─── Access control on direct external calls ──────────────────────
 
     function test_execute_directCall_reverts() public {
@@ -154,6 +192,80 @@ contract PQAccountTest is Test {
         vm.prank(attacker);
         vm.expectRevert(PQAccount.NoPendingRotation.selector);
         account.executeRootKeyRotation();
+    }
+
+    // ─── EntryPoint as call destination is forbidden ──────────────────
+
+    /// @dev Direct call as the EntryPoint: exact selector check.
+    function test_execute_entryPointTarget_reverts_direct() public {
+        vm.prank(address(entryPoint));
+        vm.expectRevert(PQAccount.EntryPointTargetForbidden.selector);
+        account.execute(address(entryPoint), 0, "");
+    }
+
+    function test_executeBatch_entryPointTarget_reverts_direct() public {
+        address[] memory d = new address[](1);
+        uint256[] memory v = new uint256[](1);
+        bytes[] memory f = new bytes[](1);
+        d[0] = address(entryPoint);
+        vm.prank(address(entryPoint));
+        vm.expectRevert(PQAccount.EntryPointTargetForbidden.selector);
+        account.executeBatch(d, v, f);
+    }
+
+    /// @dev Through the real EntryPoint: execute(entryPoint, 0, withdrawTo(thief, x)) must not
+    ///      move the deposit. The inner call reverts, so handleOps reports a failed op but does
+    ///      not itself revert; we assert on balances/state.
+    function test_execute_entryPointWithdrawTo_viaHandleOps_noDepositMovement() public {
+        // Give the account an EntryPoint deposit.
+        vm.deal(address(this), 2 ether);
+        account.addDeposit{value: 2 ether}();
+        uint256 depositBefore = account.getDeposit();
+        assertEq(depositBefore, 2 ether);
+
+        address thief = makeAddr("thief");
+        uint256 x = 1 ether;
+        bytes memory inner = abi.encodeCall(IStakeManager.withdrawTo, (payable(thief), x));
+        PackedUserOperation memory op =
+            _userOp(abi.encodeCall(PQAccount.execute, (address(entryPoint), 0, inner)), keyId);
+
+        // handleOps catches the inner revert and emits UserOperationRevertReason; it does not revert.
+        _handleOps(op);
+
+        assertEq(thief.balance, 0, "thief must receive nothing");
+        uint256 depositAfter = account.getDeposit();
+        // The deposit may drop by gas costs, but must NOT be reduced by x (the withdrawal amount).
+        assertLt(depositBefore - depositAfter, x, "deposit must not be reduced by the withdrawal amount x");
+        assertGe(depositAfter, depositBefore - 0.01 ether, "only gas-sized reduction is acceptable");
+    }
+
+    /// @dev Same attack via executeBatch.
+    function test_executeBatch_entryPointWithdrawTo_viaHandleOps_noDepositMovement() public {
+        vm.deal(address(this), 2 ether);
+        account.addDeposit{value: 2 ether}();
+        uint256 depositBefore = account.getDeposit();
+        assertEq(depositBefore, 2 ether);
+
+        address thief = makeAddr("thief");
+        uint256 x = 1 ether;
+        bytes memory inner = abi.encodeCall(IStakeManager.withdrawTo, (payable(thief), x));
+
+        address[] memory dests = new address[](1);
+        uint256[] memory values = new uint256[](1);
+        bytes[] memory funcs = new bytes[](1);
+        dests[0] = address(entryPoint);
+        values[0] = 0;
+        funcs[0] = inner;
+
+        PackedUserOperation memory op =
+            _userOp(abi.encodeCall(PQAccount.executeBatch, (dests, values, funcs)), keyId);
+        _handleOps(op);
+
+        assertEq(thief.balance, 0, "thief must receive nothing");
+        uint256 depositAfter = account.getDeposit();
+        // The deposit may drop by gas costs, but must NOT be reduced by x (the withdrawal amount).
+        assertLt(depositBefore - depositAfter, x, "deposit must not be reduced by the withdrawal amount x");
+        assertGe(depositAfter, depositBefore - 0.01 ether, "only gas-sized reduction is acceptable");
     }
 
     // ─── Self-call admin path via UserOp ──────────────────────────────
@@ -325,6 +437,69 @@ contract PQAccountTest is Test {
         account.execute(makeAddr("r"), 0.6 ether, "");
     }
 
+    // ─── executeBatch through the real EntryPoint ─────────────────────
+
+    /// @dev Two value transfers whose sum is within the daily limit: both arrive and
+    ///      guard.todaySpent(account) equals the sum.
+    function test_executeBatch_withinLimit_bothArrive_todaySpentEqualsSum() public {
+        address r1 = makeAddr("r1");
+        address r2 = makeAddr("r2");
+        uint256 v1 = 0.3 ether;
+        uint256 v2 = 0.4 ether;
+
+        address[] memory dests = new address[](2);
+        uint256[] memory values = new uint256[](2);
+        bytes[] memory funcs = new bytes[](2);
+        dests[0] = r1;
+        dests[1] = r2;
+        values[0] = v1;
+        values[1] = v2;
+        funcs[0] = "";
+        funcs[1] = "";
+
+        PackedUserOperation memory op =
+            _userOp(abi.encodeCall(PQAccount.executeBatch, (dests, values, funcs)), keyId);
+        _handleOps(op);
+
+        assertEq(r1.balance, v1, "first recipient must receive v1");
+        assertEq(r2.balance, v2, "second recipient must receive v2");
+        assertEq(sharedGuard.todaySpent(address(account)), v1 + v2, "todaySpent must equal the sum");
+    }
+
+    /// @dev A batch whose cumulative value exceeds the limit: the inner call reverts, so NEITHER
+    ///      recipient receives anything and todaySpent is unchanged. handleOps itself does not
+    ///      revert (the EntryPoint catches the inner failure); we assert on balances/state.
+    function test_executeBatch_cumulativeOverLimit_neitherArrives_todaySpentUnchanged() public {
+        address r1 = makeAddr("r1");
+        address r2 = makeAddr("r2");
+        // 0.6 + 0.6 = 1.2 ether > 1 ether daily limit. The second recordSpend reverts,
+        // which reverts the whole executeBatch, so the first transfer is rolled back too.
+        uint256 v1 = 0.6 ether;
+        uint256 v2 = 0.6 ether;
+
+        address[] memory dests = new address[](2);
+        uint256[] memory values = new uint256[](2);
+        bytes[] memory funcs = new bytes[](2);
+        dests[0] = r1;
+        dests[1] = r2;
+        values[0] = v1;
+        values[1] = v2;
+        funcs[0] = "";
+        funcs[1] = "";
+
+        uint256 spentBefore = sharedGuard.todaySpent(address(account));
+
+        PackedUserOperation memory op =
+            _userOp(abi.encodeCall(PQAccount.executeBatch, (dests, values, funcs)), keyId);
+        _handleOps(op); // does not revert; the inner executeBatch revert is caught by the EntryPoint
+
+        assertEq(r1.balance, 0, "first recipient must receive nothing (batch reverted)");
+        assertEq(r2.balance, 0, "second recipient must receive nothing");
+        assertEq(sharedGuard.todaySpent(address(account)), spentBefore, "todaySpent must be unchanged");
+    }
+
+    // ─── withdrawDepositTo is metered ─────────────────────────────────
+
     function test_withdrawDepositTo_selfCall() public {
         vm.deal(address(this), 1 ether);
         account.addDeposit{value: 1 ether}();
@@ -335,6 +510,48 @@ contract PQAccountTest is Test {
         account.withdrawDepositTo(payable(to), 0.4 ether);
         assertEq(to.balance, 0.4 ether);
         assertEq(account.getDeposit(), 0.6 ether);
+    }
+
+    /// @dev Within the limit: succeeds and todaySpent increases by the amount.
+    function test_withdrawDepositTo_withinLimit_todaySpentIncreases() public {
+        vm.deal(address(this), 2 ether);
+        account.addDeposit{value: 2 ether}();
+
+        address to = makeAddr("to");
+        uint256 amount = 0.3 ether;
+        uint256 spentBefore = sharedGuard.todaySpent(address(account));
+
+        vm.prank(address(account));
+        account.withdrawDepositTo(payable(to), amount);
+
+        assertEq(to.balance, amount, "recipient must receive the withdrawn amount");
+        assertEq(
+            sharedGuard.todaySpent(address(account)),
+            spentBefore + amount,
+            "todaySpent must increase by the withdrawn amount"
+        );
+    }
+
+    /// @dev Above the remaining limit: reverts with DailyLimitExceeded (exact args).
+    function test_withdrawDepositTo_aboveLimit_revertsDailyLimitExceeded() public {
+        vm.deal(address(this), 2 ether);
+        account.addDeposit{value: 2 ether}();
+
+        // Spend 0.8 ether of the 1 ether daily limit first, leaving 0.2 ether.
+        vm.prank(address(entryPoint));
+        account.execute(makeAddr("r"), 0.8 ether, "");
+        uint256 remaining = sharedGuard.remainingDailyAllowance(address(account));
+        assertEq(remaining, 0.2 ether);
+
+        address to = makeAddr("to");
+        vm.prank(address(account));
+        vm.expectRevert(
+            abi.encodeWithSelector(PQSharedGuard.DailyLimitExceeded.selector, 0.5 ether, 0.2 ether)
+        );
+        account.withdrawDepositTo(payable(to), 0.5 ether);
+
+        assertEq(to.balance, 0, "nothing must be withdrawn");
+        assertEq(account.getDeposit(), 2 ether, "deposit must be unchanged");
     }
 
     // ─── Factory ──────────────────────────────────────────────────────
@@ -355,6 +572,27 @@ contract PQAccountTest is Test {
         assertTrue(otherLimit != address(account), "different dailyLimit must give a different address");
     }
 
+    /// @dev Changing EACH of verifier, keyId, dailyLimit, minDailyLimit, salt individually
+    ///      changes the derived address.
+    function test_factory_getAddress_eachArgChangesAddress() public {
+        address base = factory.getAddress(address(verifier), keyId, DAILY_LIMIT, MIN_DAILY_LIMIT, SALT);
+
+        address otherVerifier = factory.getAddress(attacker, keyId, DAILY_LIMIT, MIN_DAILY_LIMIT, SALT);
+        assertTrue(otherVerifier != base, "different verifier must change the address");
+
+        address otherKeyId = factory.getAddress(address(verifier), keyId2, DAILY_LIMIT, MIN_DAILY_LIMIT, SALT);
+        assertTrue(otherKeyId != base, "different keyId must change the address");
+
+        address otherDaily = factory.getAddress(address(verifier), keyId, 2 ether, MIN_DAILY_LIMIT, SALT);
+        assertTrue(otherDaily != base, "different dailyLimit must change the address");
+
+        address otherMin = factory.getAddress(address(verifier), keyId, DAILY_LIMIT, 0.2 ether, SALT);
+        assertTrue(otherMin != base, "different minDailyLimit must change the address");
+
+        address otherSalt = factory.getAddress(address(verifier), keyId, DAILY_LIMIT, MIN_DAILY_LIMIT, SALT + 1);
+        assertTrue(otherSalt != base, "different salt must change the address");
+    }
+
     function test_factory_createAccount_rejectsInvalidKeyRef() public {
         vm.expectRevert(PQAccount.ZeroVerifier.selector);
         factory.createAccount(address(0), keyId, DAILY_LIMIT, MIN_DAILY_LIMIT, 1);
@@ -362,6 +600,21 @@ contract PQAccountTest is Test {
         factory.createAccount(attacker, keyId, DAILY_LIMIT, MIN_DAILY_LIMIT, 2);
         vm.expectRevert(PQAccount.ZeroKeyId.selector);
         factory.createAccount(address(verifier), bytes32(0), DAILY_LIMIT, MIN_DAILY_LIMIT, 3);
+    }
+
+    /// @dev Constructor reverts ImplementationRequired for an implementation address without code.
+    function test_factory_constructor_revertsWhenImplementationHasNoCode() public {
+        vm.expectRevert(PQAccountFactory.ImplementationRequired.selector);
+        new PQAccountFactory(attacker, address(entryPoint)); // attacker is an EOA: no code
+    }
+
+    /// @dev Constructor reverts EntryPointMismatch when the implementation's entryPoint differs.
+    function test_factory_constructor_revertsOnEntryPointMismatch() public {
+        EntryPoint otherEntryPoint = new EntryPoint();
+        PQSharedGuard g = new PQSharedGuard();
+        PQAccount otherImpl = new PQAccount(address(otherEntryPoint), address(g));
+        vm.expectRevert(PQAccountFactory.EntryPointMismatch.selector);
+        new PQAccountFactory(address(otherImpl), address(entryPoint)); // wrong entryPoint
     }
 
     function test_initialize_onlyOnce() public {

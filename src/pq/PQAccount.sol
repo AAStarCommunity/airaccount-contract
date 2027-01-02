@@ -82,6 +82,7 @@ contract PQAccount {
     error InvalidPossessionProof();
     error ArrayLengthMismatch();
     error Reentrancy();
+    error EntryPointTargetForbidden();
 
     // ─── Modifiers ────────────────────────────────────────────────────
 
@@ -183,16 +184,21 @@ contract PQAccount {
 
     /// @notice Execute a single call. Callable ONLY by the EntryPoint.
     /// @dev Every value-bearing call is metered through the guard's daily limit first.
+    ///      The EntryPoint itself is forbidden as a destination: EntryPoint.withdrawTo called
+    ///      by the account moves the account's deposit to any address with value 0, which the
+    ///      guard cannot see.
     function execute(
         address dest,
         uint256 value,
         bytes calldata func
     ) external onlyEntryPoint nonReentrant {
+        if (dest == entryPoint) revert EntryPointTargetForbidden();
         if (value > 0) guard.recordSpend(value);
         _call(dest, value, func);
     }
 
     /// @notice Execute a batch of calls. Callable ONLY by the EntryPoint.
+    /// @dev Same EntryPoint-destination prohibition as execute (see there).
     function executeBatch(
         address[] calldata dest,
         uint256[] calldata value,
@@ -202,6 +208,7 @@ contract PQAccount {
         if (len != value.length || len != func.length) revert ArrayLengthMismatch();
         PQSharedGuard g = guard;
         for (uint256 i = 0; i < len; i++) {
+            if (dest[i] == entryPoint) revert EntryPointTargetForbidden();
             if (value[i] > 0) g.recordSpend(value[i]);
             _call(dest[i], value[i], func[i]);
         }
@@ -267,7 +274,10 @@ contract PQAccount {
     }
 
     /// @notice Withdraw part of the account's EntryPoint deposit. Self-call only.
+    /// @dev The amount is metered through the guard's ETH daily limit before withdrawing,
+    ///      so a deposit withdrawal counts against the same budget as a direct transfer.
     function withdrawDepositTo(address payable to, uint256 amount) external onlySelf {
+        guard.recordSpend(amount);
         IEntryPoint(entryPoint).withdrawTo(to, amount);
         emit DepositWithdrawn(to, amount);
     }

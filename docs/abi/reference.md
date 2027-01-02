@@ -5001,7 +5001,7 @@ Authoritative, auto-generated reference for every external/public function, even
 ## PQAccount
 
 - **Source:** `src/pq/PQAccount.sol`
-- **Functions:** 22 · **Events:** 6 · **Errors:** 15
+- **Functions:** 22 · **Events:** 6 · **Errors:** 16
 - **Title:** PQAccount — PROTOTYPE post-quantum ERC-4337 account (experiment, never deployed)
 - The "owner" is a key reference (rootVerifier, rootKeyId) instead of an EOA. There is no         owner address anywhere: validateUserOp asks IKeyVerifier(rootVerifier) whether `keyId`         signed the userOpHash, so the account stays agnostic of the signature algorithm         (leanSPHINCS via LeanSphincsKeyVerifier; any other scheme can sit behind the interface).
 
@@ -5068,7 +5068,7 @@ Authoritative, auto-generated reference for every external/public function, even
 
 > Execute a single call. Callable ONLY by the EntryPoint.
 
-*@dev* Every value-bearing call is metered through the guard's daily limit first.
+*@dev* Every value-bearing call is metered through the guard's daily limit first.      The EntryPoint itself is forbidden as a destination: EntryPoint.withdrawTo called      by the account moves the account's deposit to any address with value 0, which the      guard cannot see.
 
 | param | type | description |
 |---|---|---|
@@ -5081,6 +5081,8 @@ Authoritative, auto-generated reference for every external/public function, even
 `0x47e1da2a` · nonpayable · access: onlyEntryPoint, nonReentrant
 
 > Execute a batch of calls. Callable ONLY by the EntryPoint.
+
+*@dev* Same EntryPoint-destination prohibition as execute (see there).
 
 | param | type | description |
 |---|---|---|
@@ -5243,6 +5245,8 @@ Authoritative, auto-generated reference for every external/public function, even
 
 > Withdraw part of the account's EntryPoint deposit. Self-call only.
 
+*@dev* The amount is metered through the guard's ETH daily limit before withdrawing,      so a deposit withdrawal counts against the same budget as a direct transfer.
+
 | param | type | description |
 |---|---|---|
 | `to` | `address` |  |
@@ -5265,6 +5269,7 @@ Authoritative, auto-generated reference for every external/public function, even
 |---|---|
 | `0x0dc149f0` | `AlreadyInitialized()` |
 | `0xa24a13a6` | `ArrayLengthMismatch()` |
+| `0x1415eb88` | `EntryPointTargetForbidden()` |
 | `0xbabbd7de` | `InvalidPossessionProof()` |
 | `0x6116966c` | `NoPendingRotation()` |
 | `0xd663742a` | `NotEntryPoint()` |
@@ -5282,7 +5287,7 @@ Authoritative, auto-generated reference for every external/public function, even
 ## PQAccountFactory
 
 - **Source:** `src/pq/PQAccountFactory.sol`
-- **Functions:** 4 · **Events:** 1 · **Errors:** 3
+- **Functions:** 4 · **Events:** 1 · **Errors:** 4
 - **Title:** PQAccountFactory — EIP-1167 clone factory for PQAccount (prototype, never deployed)
 - Deploys minimal-proxy clones of a shared PQAccount implementation and calls initialize().         createAccount is deterministic (CREATE2) and idempotent: the salt commits to ALL creation         arguments, and re-calling with the same arguments returns the existing address.
 
@@ -5307,8 +5312,8 @@ Authoritative, auto-generated reference for every external/public function, even
 |---|---|---|
 | `verifier` | `address` | Root verifier contract (must have code; checked again in initialize) |
 | `keyId` | `bytes32` | Root key id inside the verifier (non-zero) |
-| `dailyLimit` | `uint256` | Guard ETH daily spending limit in wei (0 = unlimited) |
-| `minDailyLimit` | `uint256` | Floor for guardDecreaseDailyLimit (0 = no floor) |
+| `dailyLimit` | `uint256` | Guard ETH daily spending limit in wei (must be > 0) |
+| `minDailyLimit` | `uint256` | Floor for guardDecreaseDailyLimit (must satisfy 0 < min <= daily) |
 | `salt` | `uint256` | User-chosen CREATE2 salt; combined with all other args below |
 
 | returns | type | description |
@@ -5363,6 +5368,7 @@ Authoritative, auto-generated reference for every external/public function, even
 
 | selector | error |
 |---|---|
+| `0xd046965e` | `EntryPointMismatch()` |
 | `0xb06ebf3d` | `FailedDeployment()` |
 | `0x16ec23b0` | `ImplementationRequired()` |
 | `0xcf479181` | `InsufficientBalance(uint256,uint256)` |
@@ -5379,7 +5385,7 @@ Authoritative, auto-generated reference for every external/public function, even
 | selector | function | mutability | access | notice |
 |---|---|---|---|---|
 | `0xf3f51415` | `dailyLimit(address)` | view | — |  |
-| `0x66683b61` | `decreaseDailyLimit(uint256)` | nonpayable | — | Decrease msg.sender's ETH daily limit. Can NEVER increase. Cannot go below         minDailyLimit, and can never become 0 (0 means unlimited). Otherwise the same         rules and check order as AAStarGlobalGuard.decreaseDailyLimit. |
+| `0x66683b61` | `decreaseDailyLimit(uint256)` | nonpayable | — | Decrease msg.sender's ETH daily limit. Can NEVER increase. Cannot go below         minDailyLimit (which is always > 0, so the limit can never reach 0).         Otherwise the same rules and check order as AAStarGlobalGuard.decreaseDailyLimit. |
 | `0xc3c5a547` | `isRegistered(address)` | view | — |  |
 | `0x175cf465` | `minDailyLimit(address)` | view | — |  |
 | `0x31159b41` | `recordSpend(uint256)` | nonpayable | — | Record an ETH spend by msg.sender and enforce its daily limit. |
@@ -5393,8 +5399,6 @@ Authoritative, auto-generated reference for every external/public function, even
 
 `0xf3f51415` · view · access: —
 
-*@dev* Unregistered accounts read as dailyLimit 0, i.e. "unlimited" — same as a registered      account configured with 0.
-
 | param | type | description |
 |---|---|---|
 | `account` | `address` |  |
@@ -5407,7 +5411,7 @@ Authoritative, auto-generated reference for every external/public function, even
 
 `0x66683b61` · nonpayable · access: —
 
-> Decrease msg.sender's ETH daily limit. Can NEVER increase. Cannot go below         minDailyLimit, and can never become 0 (0 means unlimited). Otherwise the same         rules and check order as AAStarGlobalGuard.decreaseDailyLimit.
+> Decrease msg.sender's ETH daily limit. Can NEVER increase. Cannot go below         minDailyLimit (which is always > 0, so the limit can never reach 0).         Otherwise the same rules and check order as AAStarGlobalGuard.decreaseDailyLimit.
 
 | param | type | description |
 |---|---|---|
@@ -5443,7 +5447,7 @@ Authoritative, auto-generated reference for every external/public function, even
 
 > Record an ETH spend by msg.sender and enforce its daily limit.
 
-*@dev* Same checks and revert semantics as AAStarGlobalGuard.recordSpend, plus a      NotRegistered revert for callers that never registered.
+*@dev* Same checks and revert semantics as AAStarGlobalGuard.recordSpend, plus a      NotRegistered revert for callers that never registered. Zero-value calls are a      cheap no-op (nothing is metered, no event).
 
 | param | type | description |
 |---|---|---|
@@ -5459,7 +5463,7 @@ Authoritative, auto-generated reference for every external/public function, even
 
 > Register msg.sender with its ETH daily-limit config. Callable once per address.
 
-*@dev* Mirrors the parameter handling AAStarGlobalGuard's constructor applies to these two      values: none — both are stored as given (0 dailyLimit = unlimited, 0 minDailyLimit =      no floor).
+*@dev* Requires 0 < _minDailyLimit <= _dailyLimit. Unlike AAStarGlobalGuard's constructor,      which stores both values as given, this guard rejects a zero floor or a floor above      the limit (InvalidLimits) — there is no "0 = unlimited" configuration here.
 
 | param | type | description |
 |---|---|---|
@@ -5469,6 +5473,8 @@ Authoritative, auto-generated reference for every external/public function, even
 #### `remainingDailyAllowance(address account)`
 
 `0x956d1175` · view · access: —
+
+*@dev* Unregistered accounts have no allowance: returns 0 (not type(uint256).max).
 
 | param | type | description |
 |---|---|---|
@@ -5506,8 +5512,8 @@ Authoritative, auto-generated reference for every external/public function, even
 | `0x6c4fb8ff` | `BelowMinDailyLimit(uint256,uint256)` |
 | `0x46ce6b5f` | `CanOnlyDecreaseLimit(uint256,uint256)` |
 | `0xef664d6a` | `DailyLimitExceeded(uint256,uint256)` |
+| `0xe773e0a9` | `InvalidLimits()` |
 | `0xaba47339` | `NotRegistered()` |
-| `0x9b11a8bd` | `ZeroDailyLimit()` |
 
 ## LeanSphincs
 
