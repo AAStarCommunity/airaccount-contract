@@ -567,6 +567,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x96a5c631` | `TimelockNotExpired(uint256)` | AAStarValidator |
 | `0x96c95f81` | `SessionNotFound()` | SessionKeyValidator |
 | `0x9a1a53b4` | `NotFactoryAdmin()` | AAStarAirAccountFactoryV7 |
+| `0x9b11a8bd` | `ZeroDailyLimit()` | PQSharedGuard |
 | `0x9b27bc53` | `InvalidP256GuardianKey()` | AAStarAirAccountBase |
 | `0x9e1fddf6` | `RescueTimelockNotExpired()` | AirAccountDelegate |
 | `0x9f081f40` | `CannotIncreaseTierLimit()` | AAStarAirAccountBase |
