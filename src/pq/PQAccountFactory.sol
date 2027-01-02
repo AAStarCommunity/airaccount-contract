@@ -12,7 +12,7 @@ contract PQAccountFactory {
     /// @notice Shared implementation all clones point to (deployed separately, injected here).
     address public immutable implementation;
 
-    /// @notice EntryPoint v0.7 used for every created account (baked into the implementation).
+    /// @notice EntryPoint v0.9 used for every created account (baked into the implementation).
     address public immutable entryPoint;
 
     event AccountCreated(address indexed account, address indexed verifier, bytes32 indexed keyId, uint256 salt);

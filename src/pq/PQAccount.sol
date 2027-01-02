@@ -3,7 +3,7 @@ pragma solidity ^0.8.33;
 
 import {PackedUserOperation} from "@account-abstraction/interfaces/PackedUserOperation.sol";
 import {IEntryPoint} from "@account-abstraction/interfaces/IEntryPoint.sol";
-import {AAStarGlobalGuard} from "../core/AAStarGlobalGuard.sol";
+import {PQSharedGuard} from "./PQSharedGuard.sol";
 import {IKeyVerifier} from "./IKeyVerifier.sol";
 
 /// @title PQAccount — PROTOTYPE post-quantum ERC-4337 account (experiment, never deployed)
@@ -28,8 +28,12 @@ contract PQAccount {
     ///         clones read the immutable from the implementation's bytecode, so all clones share it).
     address public immutable entryPoint;
 
-    /// @notice The account's own immutable spending guard, deployed in initialize().
-    AAStarGlobalGuard public guard;
+    /// @notice The shared ETH daily-limit guard (A5 scheme A experiment). One PQSharedGuard serves
+    ///         all clones: it is immutable in the implementation, so every clone's guard()
+    ///         returns the same address, and per-account state lives in that contract keyed by
+    ///         the account address (msg.sender there). initialize() registers the account
+    ///         instead of deploying a dedicated AAStarGlobalGuard.
+    PQSharedGuard public immutable guard;
 
     /// @notice Root key reference: (verifier contract, key id inside that verifier).
     ///         rootVerifier is written once in initialize() and never changes.
@@ -67,6 +71,7 @@ contract PQAccount {
     error NotSelf();
     error AlreadyInitialized();
     error ZeroVerifier();
+    error ZeroGuard();
     error VerifierHasNoCode();
     error ZeroKeyId();
     error RotationAlreadyPending();
@@ -107,9 +112,11 @@ contract PQAccount {
         }
     }
 
-    constructor(address _entryPoint) {
+    constructor(address _entryPoint, address _guard) {
         if (_entryPoint == address(0)) revert ZeroVerifier(); // reused: zero address is never valid
+        if (_guard == address(0)) revert ZeroGuard();
         entryPoint = _entryPoint;
+        guard = PQSharedGuard(_guard);
         // Lock the implementation: only clones (which have their own storage) can be initialized.
         _initialized = true;
     }
@@ -117,21 +124,16 @@ contract PQAccount {
     // ─── Initialization ───────────────────────────────────────────────
 
     /// @notice One-time initializer, called by the factory right after cloning.
-    /// @dev Deploys the account's own guard bound to address(this), exactly like the production
-    ///      account (a dedicated AAStarGlobalGuard; token limits are out of scope for this prototype).
+    /// @dev Registers this account in the shared guard (msg.sender there is this clone) instead
+    ///      of deploying a dedicated AAStarGlobalGuard; the ETH daily-limit behaviour is
+    ///      unchanged (token limits are out of scope for this prototype).
     function initialize(address verifier, bytes32 keyId, uint256 dailyLimit, uint256 minDailyLimit) external {
         if (_initialized) revert AlreadyInitialized();
         _initialized = true;
         _checkKeyRef(verifier, keyId);
         rootVerifier = verifier;
         rootKeyId = keyId;
-        guard = new AAStarGlobalGuard(
-            address(this),
-            dailyLimit,
-            minDailyLimit,
-            new address[](0),
-            new AAStarGlobalGuard.TokenConfig[](0)
-        );
+        guard.register(dailyLimit, minDailyLimit);
         emit Initialized(verifier, keyId, address(guard), dailyLimit, minDailyLimit);
     }
 
@@ -196,7 +198,7 @@ contract PQAccount {
     ) external onlyEntryPoint nonReentrant {
         uint256 len = dest.length;
         if (len != value.length || len != func.length) revert ArrayLengthMismatch();
-        AAStarGlobalGuard g = guard;
+        PQSharedGuard g = guard;
         for (uint256 i = 0; i < len; i++) {
             if (value[i] > 0) g.recordSpend(value[i]);
             _call(dest[i], value[i], func[i]);
@@ -268,7 +270,8 @@ contract PQAccount {
         emit DepositWithdrawn(to, amount);
     }
 
-    /// @notice Tighten the guard's ETH daily limit (monotonic: can only decrease). Self-call only.
+    /// @notice Tighten the account's ETH daily limit in the shared guard (monotonic: can only
+    ///         decrease). Self-call only.
     function guardDecreaseDailyLimit(uint256 newLimit) external onlySelf {
         guard.decreaseDailyLimit(newLimit);
     }

@@ -6,6 +6,7 @@ import {EntryPoint} from "@account-abstraction/core/EntryPoint.sol";
 import {PackedUserOperation} from "@account-abstraction/interfaces/PackedUserOperation.sol";
 import {PQAccount} from "../../src/pq/PQAccount.sol";
 import {PQAccountFactory} from "../../src/pq/PQAccountFactory.sol";
+import {PQSharedGuard} from "../../src/pq/PQSharedGuard.sol";
 import {LeanSphincs} from "../../src/pq/vendor/LeanSphincs.sol";
 import {LeanSphincsKeyVerifier} from "../../src/pq/LeanSphincsKeyVerifier.sol";
 import {E2EFixture} from "./fixtures/E2EFixture.sol";
@@ -22,7 +23,12 @@ contract PQAccountLeanSphincsE2ETest is Test {
 
     function setUp() public {
         entryPoint = new EntryPoint();
-        PQAccount impl = new PQAccount(address(entryPoint));
+        // The shared guard must exist before the implementation (its address is a constructor
+        // argument). Deploy it from a different address so THIS test contract's CREATE nonce
+        // sequence — which the offline-signed fixture hashes depend on — is unchanged.
+        vm.prank(makeAddr("guardDeployer"));
+        PQSharedGuard sharedGuard = new PQSharedGuard();
+        PQAccount impl = new PQAccount(address(entryPoint), address(sharedGuard));
         PQAccountFactory factory = new PQAccountFactory(address(impl), address(entryPoint));
         LeanSphincsKeyVerifier adapter = new LeanSphincsKeyVerifier(address(new LeanSphincs()));
         account = PQAccount(payable(factory.createAccount(address(adapter), E2EFixture.KEY_ID, 1 ether, 0.1 ether, 7)));
