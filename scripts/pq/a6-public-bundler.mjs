@@ -4,6 +4,9 @@
 // Testnet only. The PQ test key is derived from a public fixed seed, so anyone can sign for the
 // accounts this script creates: fund them with dust only.
 //
+// Usage is testnet-only: A6_CHAIN must be 11155420 (OP Sepolia) or 11155111 (Sepolia). Any other
+// chain id exits before the script reads state or talks to a chain. Do not run this on a mainnet.
+//
 //   node --env-file=<env> scripts/pq/a6-public-bundler.mjs deploy
 //   node --env-file=<env> scripts/pq/a6-public-bundler.mjs fund <salt>
 //   node scripts/pq/a6-public-bundler.mjs prepare <pimlico|candide> <salt> <create: 1|0>
@@ -25,6 +28,10 @@ const SIG_BLOB_LEN = 5682;
 const DAILY_LIMIT = parseEther("0.01");
 const MIN_DAILY_LIMIT = parseEther("0.001");
 const CHAIN_ID = Number(process.env.A6_CHAIN || 11155420);
+if (CHAIN_ID !== 11155420 && CHAIN_ID !== 11155111) {
+    console.error(`A6_CHAIN must be 11155420 (OP Sepolia) or 11155111 (Sepolia); got ${process.env.A6_CHAIN ?? "(unset)"}`);
+    process.exit(1);
+}
 const RPC = process.env.A6_RPC || (CHAIN_ID === 11155420 ? "https://sepolia.optimism.io" : "https://ethereum-sepolia-rpc.publicnode.com");
 const STATE = process.env.A6_STATE || "a6-state.json";
 const BUNDLERS = {
@@ -166,21 +173,45 @@ async function send(bundler, sigFile) {
     const sent = await rpc(url, "eth_sendUserOperation", [op, ENTRY_POINT]);
     console.log("accepted, userOpHash", sent);
     rec.sentAt = new Date().toISOString();
+    let lastReceiptError;
     for (let i = 0; i < 40; i++) {
         await new Promise((r) => setTimeout(r, 3000));
-        const rc = await rpc(url, "eth_getUserOperationReceipt", [sent]).catch(() => null);
+        let rc;
+        try {
+            rc = await rpc(url, "eth_getUserOperationReceipt", [sent]);
+        } catch (e) {
+            lastReceiptError = e;
+            continue;
+        }
         if (rc) {
             rec.receipt = { success: rc.success, actualGasUsed: rc.actualGasUsed, actualGasCost: rc.actualGasCost, txHash: rc.receipt?.transactionHash, txGasUsed: rc.receipt?.gasUsed, l1Fee: rc.receipt?.l1Fee };
             save();
             console.log("receipt", rec.receipt);
+            if (rc.success !== true) process.exit(1);
             return;
         }
     }
     save();
     console.log("no receipt after 120s");
+    if (lastReceiptError) console.error("last eth_getUserOperationReceipt error:", lastReceiptError.message ?? lastReceiptError);
+    process.exit(1);
+}
+
+// Chain commands only. Usage with no command must not touch the RPC.
+async function guardChain() {
+    if (state.chainId !== undefined && state.chainId !== CHAIN_ID) {
+        console.error(`state ${STATE} records chainId ${state.chainId}, but A6_CHAIN is ${CHAIN_ID}; refusing to reuse state across chains`);
+        process.exit(1);
+    }
+    const actualChainId = await pub.getChainId();
+    if (actualChainId !== CHAIN_ID) {
+        console.error(`RPC at ${RPC} reports chain id ${actualChainId}, but A6_CHAIN is ${CHAIN_ID}`);
+        process.exit(1);
+    }
 }
 
 const [cmd, a, b, c] = process.argv.slice(2);
+if (cmd === "deploy" || cmd === "fund" || cmd === "prepare" || cmd === "send") await guardChain();
 if (cmd === "deploy") await deploy();
 else if (cmd === "fund") await fund(a);
 else if (cmd === "prepare") await prepare(a, a && b, c === "1");
