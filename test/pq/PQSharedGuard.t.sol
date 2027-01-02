@@ -39,6 +39,38 @@ contract PQSharedGuardTest is Test {
         guard.register(DAILY_LIMIT, MIN_DAILY_LIMIT);
     }
 
+    function test_register_invalidLimits_reverts() public {
+        // (0, 0): both zero
+        vm.prank(alice);
+        vm.expectRevert(PQSharedGuard.InvalidLimits.selector);
+        guard.register(0, 0);
+
+        // (1 ether, 0): zero floor
+        vm.prank(alice);
+        vm.expectRevert(PQSharedGuard.InvalidLimits.selector);
+        guard.register(1 ether, 0);
+
+        // (0, 1): daily limit zero but floor non-zero
+        vm.prank(alice);
+        vm.expectRevert(PQSharedGuard.InvalidLimits.selector);
+        guard.register(0, 1);
+
+        // (1 ether, 2 ether): floor above limit
+        vm.prank(alice);
+        vm.expectRevert(PQSharedGuard.InvalidLimits.selector);
+        guard.register(1 ether, 2 ether);
+
+        assertFalse(guard.isRegistered(alice), "failed registrations must not register");
+    }
+
+    function test_register_minEqDaily_succeeds() public {
+        vm.prank(alice);
+        guard.register(DAILY_LIMIT, DAILY_LIMIT);
+        assertTrue(guard.isRegistered(alice));
+        assertEq(guard.dailyLimit(alice), DAILY_LIMIT);
+        assertEq(guard.minDailyLimit(alice), DAILY_LIMIT);
+    }
+
     function test_unregisteredCaller_reverts() public {
         vm.prank(alice);
         vm.expectRevert(PQSharedGuard.NotRegistered.selector);
@@ -47,6 +79,11 @@ contract PQSharedGuardTest is Test {
         vm.prank(alice);
         vm.expectRevert(PQSharedGuard.NotRegistered.selector);
         guard.decreaseDailyLimit(0.5 ether);
+    }
+
+    function test_remainingDailyAllowance_unregistered_isZero() public {
+        assertEq(guard.remainingDailyAllowance(alice), 0, "unregistered account has no allowance");
+        assertEq(guard.remainingDailyAllowance(bob), 0);
     }
 
     // ─── Bucket isolation ────────────────────────────────────────────
@@ -102,20 +139,14 @@ contract PQSharedGuardTest is Test {
         guard.recordSpend(1 wei);
     }
 
-    function test_zeroDailyLimit_isUnlimited_likeOriginal() public {
+    function test_recordSpend_zeroValue_isNoOp() public {
         vm.prank(alice);
-        guard.register(0, 0);
+        guard.register(DAILY_LIMIT, MIN_DAILY_LIMIT);
 
-        // dailyLimit 0 = unlimited: spend passes and nothing is metered (same as the original).
         vm.prank(alice);
-        guard.recordSpend(100 ether);
-        assertEq(guard.todaySpent(alice), 0);
-        assertEq(guard.remainingDailyAllowance(alice), type(uint256).max);
-
-        // ...and the limit can never be set afterwards (newLimit >= 0 always reverts first).
-        vm.prank(alice);
-        vm.expectRevert(abi.encodeWithSelector(PQSharedGuard.CanOnlyDecreaseLimit.selector, 0, 1 ether));
-        guard.decreaseDailyLimit(1 ether);
+        guard.recordSpend(0);
+        assertEq(guard.todaySpent(alice), 0, "zero-value spend must not be metered");
+        assertEq(guard.remainingDailyAllowance(alice), DAILY_LIMIT);
     }
 
     function test_dayRollover_resets() public {
@@ -138,29 +169,20 @@ contract PQSharedGuardTest is Test {
 
     // ─── decreaseDailyLimit rules ────────────────────────────────────
 
-    /// @dev With minDailyLimit == 0, decreasing to 0 used to turn a finite limit into "unlimited".
-    function test_decreaseDailyLimit_toZero_reverts_andLimitStays() public {
+    /// @dev There is no "0 = unlimited" sentinel: the floor is always > 0, so decreasing to 0
+    ///      is rejected by the floor check (BelowMinDailyLimit), and the limit stays unchanged.
+    function test_decreaseDailyLimit_toZero_revertsBelowMin_andLimitStays() public {
         address acct = makeAddr("noFloor");
         vm.deal(acct, 10 ether);
         vm.startPrank(acct);
-        guard.register(1 ether, 0);
-        vm.expectRevert(PQSharedGuard.ZeroDailyLimit.selector);
+        guard.register(1 ether, 1 wei); // lowest possible floor
+        vm.expectRevert(abi.encodeWithSelector(PQSharedGuard.BelowMinDailyLimit.selector, 0, 1 wei));
         guard.decreaseDailyLimit(0);
         assertEq(guard.dailyLimit(acct), 1 ether, "limit must be unchanged");
-        guard.decreaseDailyLimit(1); // lowest reachable value
-        assertEq(guard.dailyLimit(acct), 1);
+        guard.decreaseDailyLimit(1 wei); // down to exactly the floor
+        assertEq(guard.dailyLimit(acct), 1 wei);
         vm.expectRevert(abi.encodeWithSelector(PQSharedGuard.DailyLimitExceeded.selector, 2, 1));
         guard.recordSpend(2);
-        vm.stopPrank();
-    }
-
-    /// @dev Check order: with a non-zero floor, 0 is rejected by the floor check first.
-    function test_decreaseDailyLimit_toZero_withFloor_revertsBelowMin() public {
-        address acct = makeAddr("withFloor");
-        vm.startPrank(acct);
-        guard.register(1 ether, 0.1 ether);
-        vm.expectRevert(abi.encodeWithSelector(PQSharedGuard.BelowMinDailyLimit.selector, 0, 0.1 ether));
-        guard.decreaseDailyLimit(0);
         vm.stopPrank();
     }
 

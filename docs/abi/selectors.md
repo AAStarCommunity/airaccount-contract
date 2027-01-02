@@ -457,6 +457,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x0dc5fde9` | `NoProposal()` | ForceExitModule |
 | `0x0f5ff7bf` | `AlreadyCancelVoted()` | AAStarAirAccountBase |
 | `0x101f817a` | `AlreadyApproved()` | AAStarAirAccountBase |
+| `0x1415eb88` | `EntryPointTargetForbidden()` | PQAccount |
 | `0x14d4a4e8` | `OnlySelf()` | AirAccountDelegate |
 | `0x1569865b` | `RotationAlreadyConfirmed()` | PQAccount |
 | `0x16730a70` | `InsufficientGuardianApprovals()` | AAStarAirAccountBase |
@@ -567,7 +568,6 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0x96a5c631` | `TimelockNotExpired(uint256)` | AAStarValidator |
 | `0x96c95f81` | `SessionNotFound()` | SessionKeyValidator |
 | `0x9a1a53b4` | `NotFactoryAdmin()` | AAStarAirAccountFactoryV7 |
-| `0x9b11a8bd` | `ZeroDailyLimit()` | PQSharedGuard |
 | `0x9b27bc53` | `InvalidP256GuardianKey()` | AAStarAirAccountBase |
 | `0x9e1fddf6` | `RescueTimelockNotExpired()` | AirAccountDelegate |
 | `0x9f081f40` | `CannotIncreaseTierLimit()` | AAStarAirAccountBase |
@@ -610,6 +610,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0xce1d6b48` | `ModuleInstallTimelockNotExpired()` | AirAccountExtension |
 | `0xcf38f997` | `AgentSessionBatchNotSupported()` | AAStarAirAccountBase |
 | `0xcf479181` | `InsufficientBalance(uint256,uint256)` | AAStarAirAccountFactoryV7 |
+| `0xd046965e` | `EntryPointMismatch()` | PQAccountFactory |
 | `0xd0e6f84a` | `AgentKeyCannotBeCommunityGuardian()` | AAStarAirAccountFactoryV7 |
 | `0xd36c8500` | `InvalidExpiry()` | SessionKeyValidator |
 | `0xd663742a` | `NotEntryPoint()` | AAStarAirAccountBase |
@@ -625,6 +626,7 @@ Every 4-byte function selector and custom-error selector, plus event topic hashe
 | `0xe2d401be` | `NoNodesProvided()` | AAStarBLSKeyRegistry |
 | `0xe6c4247b` | `InvalidAddress()` | AirAccountDelegate |
 | `0xe73be0e7` | `GuardianAdditionNotProposed()` | AAStarAirAccountBase |
+| `0xe773e0a9` | `InvalidLimits()` | PQSharedGuard |
 | `0xe780655f` | `NotAirAccount()` | SessionKeyValidator |
 | `0xe8e195da` | `ModuleInstallAuthChanged()` | AirAccountExtension |
 | `0xe9d4784c` | `AlgorithmNotRegistered()` | AAStarValidator |

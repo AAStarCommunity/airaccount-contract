@@ -96,7 +96,9 @@ contract PQAccountRotationRealSigTest is Test {
         assertTrue(account.rotationConfirmed());
 
         // 3. Timelock, then anyone executes.
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(PQAccount.RotationTimelockNotExpired.selector, block.timestamp + 2 days)
+        );
         account.executeRootKeyRotation();
         vm.warp(block.timestamp + 2 days + 1);
         account.executeRootKeyRotation();

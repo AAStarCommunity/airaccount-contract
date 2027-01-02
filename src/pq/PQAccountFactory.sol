@@ -18,9 +18,11 @@ contract PQAccountFactory {
     event AccountCreated(address indexed account, address indexed verifier, bytes32 indexed keyId, uint256 salt);
 
     error ImplementationRequired();
+    error EntryPointMismatch();
 
     constructor(address _implementation, address _entryPoint) {
-        if (_implementation == address(0)) revert ImplementationRequired();
+        if (_implementation == address(0) || _implementation.code.length == 0) revert ImplementationRequired();
+        if (PQAccount(payable(_implementation)).entryPoint() != _entryPoint) revert EntryPointMismatch();
         implementation = _implementation;
         entryPoint = _entryPoint;
     }
@@ -28,8 +30,8 @@ contract PQAccountFactory {
     /// @notice Deploy (or return the existing) account for a key reference + guard config.
     /// @param verifier      Root verifier contract (must have code; checked again in initialize)
     /// @param keyId         Root key id inside the verifier (non-zero)
-    /// @param dailyLimit    Guard ETH daily spending limit in wei (0 = unlimited)
-    /// @param minDailyLimit Floor for guardDecreaseDailyLimit (0 = no floor)
+    /// @param dailyLimit    Guard ETH daily spending limit in wei (must be > 0)
+    /// @param minDailyLimit Floor for guardDecreaseDailyLimit (must satisfy 0 < min <= daily)
     /// @param salt          User-chosen CREATE2 salt; combined with all other args below
     function createAccount(
         address verifier,
