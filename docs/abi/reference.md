@@ -5370,16 +5370,16 @@ Authoritative, auto-generated reference for every external/public function, even
 ## PQSharedGuard
 
 - **Source:** `src/pq/PQSharedGuard.sol`
-- **Functions:** 8 · **Events:** 3 · **Errors:** 5
+- **Functions:** 8 · **Events:** 3 · **Errors:** 6
 - **Title:** PQSharedGuard — one ETH daily-limit guard shared by many PQAccount clones
-- A5 scheme A experiment: instead of every account deploying its own AAStarGlobalGuard         in initialize() (687,600 gas of code deposit), all accounts register in this single         contract. All state is keyed by msg.sender, so an account can only ever read-modify         its own bucket; there is no owner, no admin and no upgrade path.
+- A5 scheme A experiment: instead of every account deploying its own AAStarGlobalGuard         in initialize() (687,600 gas of code deposit), all accounts register in this single         contract. Every write is keyed by msg.sender, so an account can only ever modify         or consume its own bucket (all data is publicly readable, as on any chain); there is no owner, no admin and no upgrade path.
 
 ### Function selector index
 
 | selector | function | mutability | access | notice |
 |---|---|---|---|---|
 | `0xf3f51415` | `dailyLimit(address)` | view | — |  |
-| `0x66683b61` | `decreaseDailyLimit(uint256)` | nonpayable | — | Decrease msg.sender's ETH daily limit. Can NEVER increase. Cannot go below         minDailyLimit. Same rules and check order as AAStarGlobalGuard.decreaseDailyLimit. |
+| `0x66683b61` | `decreaseDailyLimit(uint256)` | nonpayable | — | Decrease msg.sender's ETH daily limit. Can NEVER increase. Cannot go below         minDailyLimit, and can never become 0 (0 means unlimited). Otherwise the same         rules and check order as AAStarGlobalGuard.decreaseDailyLimit. |
 | `0xc3c5a547` | `isRegistered(address)` | view | — |  |
 | `0x175cf465` | `minDailyLimit(address)` | view | — |  |
 | `0x31159b41` | `recordSpend(uint256)` | nonpayable | — | Record an ETH spend by msg.sender and enforce its daily limit. |
@@ -5407,7 +5407,7 @@ Authoritative, auto-generated reference for every external/public function, even
 
 `0x66683b61` · nonpayable · access: —
 
-> Decrease msg.sender's ETH daily limit. Can NEVER increase. Cannot go below         minDailyLimit. Same rules and check order as AAStarGlobalGuard.decreaseDailyLimit.
+> Decrease msg.sender's ETH daily limit. Can NEVER increase. Cannot go below         minDailyLimit, and can never become 0 (0 means unlimited). Otherwise the same         rules and check order as AAStarGlobalGuard.decreaseDailyLimit.
 
 | param | type | description |
 |---|---|---|
@@ -5507,6 +5507,7 @@ Authoritative, auto-generated reference for every external/public function, even
 | `0x46ce6b5f` | `CanOnlyDecreaseLimit(uint256,uint256)` |
 | `0xef664d6a` | `DailyLimitExceeded(uint256,uint256)` |
 | `0xaba47339` | `NotRegistered()` |
+| `0x9b11a8bd` | `ZeroDailyLimit()` |
 
 ## LeanSphincs
 

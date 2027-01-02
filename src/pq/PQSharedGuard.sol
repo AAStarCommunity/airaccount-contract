@@ -4,12 +4,13 @@ pragma solidity ^0.8.33;
 /// @title PQSharedGuard — one ETH daily-limit guard shared by many PQAccount clones
 /// @notice A5 scheme A experiment: instead of every account deploying its own AAStarGlobalGuard
 ///         in initialize() (687,600 gas of code deposit), all accounts register in this single
-///         contract. All state is keyed by msg.sender, so an account can only ever read-modify
-///         its own bucket; there is no owner, no admin and no upgrade path.
+///         contract. Every write is keyed by msg.sender, so an account can only ever modify
+///         or consume its own bucket (all data is publicly readable, as on any chain); there is no
+///         owner, no admin and no upgrade path.
 /// @dev ETH daily limit only (token limits are out of scope for the prototype). The metering
 ///      logic mirrors AAStarGlobalGuard exactly: same day bucket (block.timestamp / 1 days),
 ///      same revert conditions, dailyLimit 0 means unlimited, the limit can only decrease and
-///      never below minDailyLimit. Note that AAStarGlobalGuard's constructor applies NO
+///      never below minDailyLimit. One deliberate difference: decreaseDailyLimit rejects 0. Note that AAStarGlobalGuard's constructor applies NO
 ///      validation to the ETH dailyLimit/minDailyLimit values (only to token configs), so
 ///      register() mirrors that: the two values are stored as given.
 contract PQSharedGuard {
@@ -40,6 +41,7 @@ contract PQSharedGuard {
     error AlreadyRegistered();
     error CanOnlyDecreaseLimit(uint256 current, uint256 requested);
     error BelowMinDailyLimit(uint256 requested, uint256 minimum);
+    error ZeroDailyLimit();
     error DailyLimitExceeded(uint256 requested, uint256 remaining);
 
     // ─── Registration ───────────────────────────────────────────
@@ -80,7 +82,8 @@ contract PQSharedGuard {
     }
 
     /// @notice Decrease msg.sender's ETH daily limit. Can NEVER increase. Cannot go below
-    ///         minDailyLimit. Same rules and check order as AAStarGlobalGuard.decreaseDailyLimit.
+    ///         minDailyLimit, and can never become 0 (0 means unlimited). Otherwise the same
+    ///         rules and check order as AAStarGlobalGuard.decreaseDailyLimit.
     function decreaseDailyLimit(uint256 newLimit) external {
         AccountConfig storage cfg = _configs[msg.sender];
         if (!cfg.registered) revert NotRegistered();
@@ -92,6 +95,11 @@ contract PQSharedGuard {
         if (newLimit < minimum) {
             revert BelowMinDailyLimit(newLimit, minimum);
         }
+        // 0 is the "unlimited" sentinel. Without this check an account registered with
+        // minDailyLimit == 0 could "decrease" a finite limit to 0 and remove it entirely.
+        // The lowest reachable limit is therefore 1 wei. (Deliberate difference from
+        // AAStarGlobalGuard, which accepts 0 here.)
+        if (newLimit == 0) revert ZeroDailyLimit();
         cfg.dailyLimit = newLimit;
         emit DailyLimitDecreased(msg.sender, current, newLimit);
     }

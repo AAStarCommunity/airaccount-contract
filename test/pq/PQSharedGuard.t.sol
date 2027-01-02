@@ -138,6 +138,22 @@ contract PQSharedGuardTest is Test {
 
     // ─── decreaseDailyLimit rules ────────────────────────────────────
 
+    /// @dev With minDailyLimit == 0, decreasing to 0 used to turn a finite limit into "unlimited".
+    function test_decreaseDailyLimit_toZero_reverts_andLimitStays() public {
+        address acct = makeAddr("noFloor");
+        vm.deal(acct, 10 ether);
+        vm.startPrank(acct);
+        guard.register(1 ether, 0);
+        vm.expectRevert(PQSharedGuard.ZeroDailyLimit.selector);
+        guard.decreaseDailyLimit(0);
+        assertEq(guard.dailyLimit(acct), 1 ether, "limit must be unchanged");
+        guard.decreaseDailyLimit(1); // lowest reachable value
+        assertEq(guard.dailyLimit(acct), 1);
+        vm.expectRevert(abi.encodeWithSelector(PQSharedGuard.DailyLimitExceeded.selector, 2, 1));
+        guard.recordSpend(2);
+        vm.stopPrank();
+    }
+
     function test_decreaseDailyLimit_rules() public {
         vm.prank(alice);
         guard.register(DAILY_LIMIT, MIN_DAILY_LIMIT);
