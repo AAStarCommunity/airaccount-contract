@@ -48,7 +48,8 @@ Jason 已定先用公共设施，自建 super-relay 推迟（`../05-decisions.md
 | 日期 | 内容 |
 |---|---|
 | 2027-01-02 | 建立。未开始 |
-| 2027-01-02 | 第 1、2、3 项完成；第 4、5 项只读了文档和源码，没有发交易。结果见下 |
+| 2027-01-02 | 第 1、2、3 项完成；第 4、5 项只读了文档和源码。结果见下 |
+| 2027-01-02 | 第 4 项在 OP Sepolia 实测通过，见修订（二） |
 
 ## 修订 2027-01-02：只读部分的结果
 
@@ -97,3 +98,48 @@ ERC-7562 里 `MAX_USEROP_SIZE` 是 8,192，`MAX_VERIFICATION_GAS` 是 500,000（
 对决定 23 和 26 的结论：部分成立偏向成立。两条可以同时成立，可用的是 Pimlico 和 Candide；缺口是没有实测、只有两家、代付未验证。
 
 剩下要做的（都要在测试网发交易，第 6、7 项也在其中）：用原型经 Pimlico 和 Candide 的公共端点各发一笔带真实签名的交易；量 OP Sepolia 上的数据费。发交易要用测试账户的钥匙，开始前先问 Jason。
+
+## 修订 2027-01-02（二）：OP Sepolia 实测
+
+第 4 项和第 7 项的一部分。脚本在 `scripts/pq/a6-public-bundler.mjs` 和 `scripts/pq/a6-sign.py`。部署和充值用一次性地址 `0xDf3db6062FF2c963B578D4A186665ea9F2b9667b`（由主测试账户转入 0.05 测试 ETH）。后量子测试钥匙出自公开的固定种子，任何人都能替这两个测试账户签名，账户里只有几千分之一个测试 ETH。
+
+原型部署（OP Sepolia，合并 #318 之后的 `main`）：
+
+| 合约 | 地址 | 部署 gas |
+|---|---|---|
+| `LeanSphincs` | `0xf3a26bc48248ac8a3a06883c63543cb310feef5c` | 1,244,888 |
+| `LeanSphincsKeyVerifier` | `0x09310d32cd3768cda38ba8aa238ce85c41bc622b` | 194,002 |
+| `PQSharedGuard` | `0x88b5fca760e6b51917b8a90d6894f1ba740105e6` | 305,702 |
+| `PQAccount` 实现 | `0x45eb01b07941fd714ea8bf60d0b224fe1b5b511a` | 1,029,326 |
+| `PQAccountFactory` | `0x4c323d20c8eadcf359e1f2e640ac67e5d5d0ecc2` | 265,642 |
+
+两笔交易做的是同一件事：经 `initCode` 建户，同一笔里用真实的 leanSPHINCS 签名（连公钥 5,682 字节）授权一次 0.0001 ETH 的转账。`verificationGasLimit` 设为 480,000，低于规范的 500,000。工厂没有质押。没有用代付。
+
+| 项 | Pimlico 公共端点 | Candide 公共端点 |
+|---|---|---|
+| 端点 | `public.pimlico.io/v2/11155420/rpc` | `api.candide.dev/public/v4/11155420` |
+| `eth_supportedEntryPoints` 含 v0.9 | 是 | 是 |
+| `eth_sendUserOperation` | 接受 | 接受 |
+| 结果 | 成功 | 成功 |
+| 账户 | `0x17a3029A3808069f179A5E96FB2C0ae16ED3B6fb` | `0x8B727B5269e00bBC9331b86F100687e598A9dD2d` |
+| 交易 | `0x274282fa8e1915f435ae375b948eca0e3395d379fcee426b313ea79301dda4b1` | `0xd36f88cd274da992a2870e262efd56d09d13971863deb9676fe9b20c9d5a41f6` |
+| 整笔交易 gas（建户加验证加执行） | 535,519 | 535,744 |
+| `handleOps` 调用数据 | 6,596 字节 | 6,596 字节 |
+| L1 数据费（测试网价格） | 40,909 wei，计 83,758 单位 L1 gas | 36,408 wei，计 83,785 单位 |
+
+读出的结论：
+
+- 决定 23（对准 v0.9）和决定 26（先用公共 bundler）可以同时成立，已由实测证实，不再只是读文档。
+- 两家都没有因为工厂未质押而拒单。规范的 STO-022 要求质押，它们没有执行这一条，或对这种访问网开一面；哪一种没有查。质押仍应列为上主网前的事项，不能指望一直不查。
+- 两家的 `eth_estimateUserOperationGas` 都返回 `AA21 didn't pay prefund`，原因没有查清（估算时 `preVerificationGas` 填的是 0，账户余额 0.003 ETH）。脚本改用固定的 `preVerificationGas` 600,000 后发送成功。SDK 接入时这一点要弄清楚，否则估算接口用不了。
+- 535,519 是整笔交易的 gas，不是验证阶段的 gas；验证阶段在 480,000 的上限内跑通了，确切用量没有单独量。
+- 离线签名器（纯 Python）生成钥匙加签一次名约 134 秒，只说明参考实现的速度。
+
+还没做的：
+
+- 不建户的普通交易（账户已存在时的一笔）。
+- 经代付的交易。要等 SuperPaymaster 有 v0.9 的实例。
+- 主网价格下的费用换算。测试网的 L1 费单价没有参考意义，能用的是"约 83,800 单位 L1 gas"这个数。
+- Sepolia（以太坊测试网）上的同样测试。
+- 公共 RPC 的限制（第 6 项）。这次用 `sepolia.optimism.io` 没有遇到限制。
+
