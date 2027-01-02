@@ -143,3 +143,11 @@ ERC-7562 里 `MAX_USEROP_SIZE` 是 8,192，`MAX_VERIFICATION_GAS` 是 500,000（
 - Sepolia（以太坊测试网）上的同样测试。
 - 公共 RPC 的限制（第 6 项）。这次用 `sepolia.optimism.io` 没有遇到限制。
 
+
+## 修订 2027-01-02（三）：估算接口报 AA21 的原因
+
+原因在账户，不在 bundler。`PQAccount.validateUserOp` 在签名无效时直接返回，没有付预付款。bundler 估算时用的是假签名，EntryPoint 先检查预付款，于是报 `AA21 didn't pay prefund`，而不是给出估算值。
+
+已用测试复现：签名错误的交易经真实 EntryPoint，修改前报 AA21。修改后账户不论签名是否有效都付预付款，同一笔报 `AA24 signature error`。签名无效时 EntryPoint 回退整笔 `handleOps`，预付款不会真的花掉；这也是参考实现 SimpleAccount 的做法。
+
+还没做：修改后的账户没有重新部署到测试网，所以"两家公共端点的估算接口能返回数值"还没有实测。

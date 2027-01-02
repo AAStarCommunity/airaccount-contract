@@ -157,13 +157,15 @@ contract PQAccount {
     ) external onlyEntryPoint returns (uint256 validationData) {
         // nextKey != 0 (a one-time scheme asking to advance the key) is rejected: honouring it
         // would let the root key replace itself instantly and bypass ROTATION_TIMELOCK.
-        if (!_verify(rootKeyId, userOpHash, userOp.signature)) {
-            return SIG_VALIDATION_FAILED;
-        }
+        bool ok = _verify(rootKeyId, userOpHash, userOp.signature);
+        // Pay the prefund whether or not the signature is valid. Bundlers estimate gas with a
+        // dummy signature; skipping the payment turns that into "AA21 didn't pay prefund"
+        // instead of a usable estimate. With a bad signature the EntryPoint reverts the whole
+        // handleOps (AA24), so nothing is actually spent.
         if (missingAccountFunds > 0) {
             _payPrefund(missingAccountFunds);
         }
-        return 0;
+        return ok ? 0 : SIG_VALIDATION_FAILED;
     }
 
     /// @dev Low-level staticcall to the fixed verifier. Any failure (revert, short or malformed
