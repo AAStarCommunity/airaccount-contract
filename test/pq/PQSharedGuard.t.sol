@@ -154,6 +154,16 @@ contract PQSharedGuardTest is Test {
         vm.stopPrank();
     }
 
+    /// @dev Check order: with a non-zero floor, 0 is rejected by the floor check first.
+    function test_decreaseDailyLimit_toZero_withFloor_revertsBelowMin() public {
+        address acct = makeAddr("withFloor");
+        vm.startPrank(acct);
+        guard.register(1 ether, 0.1 ether);
+        vm.expectRevert(abi.encodeWithSelector(PQSharedGuard.BelowMinDailyLimit.selector, 0, 0.1 ether));
+        guard.decreaseDailyLimit(0);
+        vm.stopPrank();
+    }
+
     function test_decreaseDailyLimit_rules() public {
         vm.prank(alice);
         guard.register(DAILY_LIMIT, MIN_DAILY_LIMIT);

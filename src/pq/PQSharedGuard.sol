@@ -10,7 +10,8 @@ pragma solidity ^0.8.33;
 /// @dev ETH daily limit only (token limits are out of scope for the prototype). The metering
 ///      logic mirrors AAStarGlobalGuard exactly: same day bucket (block.timestamp / 1 days),
 ///      same revert conditions, dailyLimit 0 means unlimited, the limit can only decrease and
-///      never below minDailyLimit. One deliberate difference: decreaseDailyLimit rejects 0. Note that AAStarGlobalGuard's constructor applies NO
+///      never below minDailyLimit.
+///      One deliberate difference: decreaseDailyLimit rejects 0. Note that AAStarGlobalGuard's constructor applies NO
 ///      validation to the ETH dailyLimit/minDailyLimit values (only to token configs), so
 ///      register() mirrors that: the two values are stored as given.
 contract PQSharedGuard {
