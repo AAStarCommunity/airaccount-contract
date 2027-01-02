@@ -4,6 +4,7 @@ pragma solidity ^0.8.33;
 import {Test, console2} from "forge-std/Test.sol";
 import {EntryPoint} from "@account-abstraction/core/EntryPoint.sol";
 import {PackedUserOperation} from "@account-abstraction/interfaces/PackedUserOperation.sol";
+import {IEntryPoint} from "@account-abstraction/interfaces/IEntryPoint.sol";
 import {PQAccount} from "../../src/pq/PQAccount.sol";
 import {PQAccountFactory} from "../../src/pq/PQAccountFactory.sol";
 import {PQSharedGuard} from "../../src/pq/PQSharedGuard.sol";
@@ -82,6 +83,18 @@ contract PQAccountTest is Test {
         PackedUserOperation memory op = _userOp(abi.encodeCall(PQAccount.execute, (makeAddr("r"), 0, "")), keyId);
         op.signature = abi.encode(keyId, bytes32(uint256(0xdead))); // wrong hash binding
         assertEq(_validateAsEntryPoint(op), 1, "wrong signature must return SIG_VALIDATION_FAILED, not revert");
+    }
+
+    /// @dev Bundlers estimate gas with a dummy signature. The account must still pay its prefund,
+    ///      so the EntryPoint reports the signature failure (AA24) instead of AA21.
+    function test_handleOps_wrongSignature_failsWithAA24_notAA21() public {
+        PackedUserOperation memory op = _userOp(abi.encodeCall(PQAccount.execute, (makeAddr("r"), 0, "")), keyId);
+        op.signature = abi.encode(keyId, bytes32(uint256(0xdead)));
+        PackedUserOperation[] memory ops = new PackedUserOperation[](1);
+        ops[0] = op;
+        vm.prank(bundler, bundler);
+        vm.expectRevert(abi.encodeWithSelector(IEntryPoint.FailedOp.selector, 0, "AA24 signature error"));
+        entryPoint.handleOps(ops, payable(bundler));
     }
 
     function test_validateUserOp_wrongKey_returns1() public {
