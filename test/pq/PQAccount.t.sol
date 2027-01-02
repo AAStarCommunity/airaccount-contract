@@ -6,13 +6,14 @@ import {EntryPoint} from "@account-abstraction/core/EntryPoint.sol";
 import {PackedUserOperation} from "@account-abstraction/interfaces/PackedUserOperation.sol";
 import {PQAccount} from "../../src/pq/PQAccount.sol";
 import {PQAccountFactory} from "../../src/pq/PQAccountFactory.sol";
-import {AAStarGlobalGuard} from "../../src/core/AAStarGlobalGuard.sol";
+import {PQSharedGuard} from "../../src/pq/PQSharedGuard.sol";
 import {MockKeyVerifier} from "./mocks/MockKeyVerifier.sol";
 
 contract PQAccountTest is Test {
     EntryPoint public entryPoint;
     PQAccount public impl;
     PQAccountFactory public factory;
+    PQSharedGuard public sharedGuard;
     MockKeyVerifier public verifier;
     PQAccount public account;
 
@@ -27,7 +28,8 @@ contract PQAccountTest is Test {
 
     function setUp() public {
         entryPoint = new EntryPoint();
-        impl = new PQAccount(address(entryPoint));
+        sharedGuard = new PQSharedGuard();
+        impl = new PQAccount(address(entryPoint), address(sharedGuard));
         factory = new PQAccountFactory(address(impl), address(entryPoint));
         verifier = new MockKeyVerifier();
         account = PQAccount(payable(factory.createAccount(address(verifier), keyId, DAILY_LIMIT, MIN_DAILY_LIMIT, SALT)));
@@ -281,7 +283,7 @@ contract PQAccountTest is Test {
         address recipient = makeAddr("recipient");
         vm.prank(address(entryPoint));
         vm.expectRevert(
-            abi.encodeWithSelector(AAStarGlobalGuard.DailyLimitExceeded.selector, 2 ether, 1 ether)
+            abi.encodeWithSelector(PQSharedGuard.DailyLimitExceeded.selector, 2 ether, 1 ether)
         );
         account.execute(recipient, 2 ether, "");
 
@@ -293,19 +295,19 @@ contract PQAccountTest is Test {
     function test_guardDecreaseDailyLimit_selfCall() public {
         vm.prank(address(account));
         account.guardDecreaseDailyLimit(0.5 ether);
-        assertEq(account.guard().dailyLimit(), 0.5 ether);
+        assertEq(account.guard().dailyLimit(address(account)), 0.5 ether);
 
         // Below the floor reverts.
         vm.prank(address(account));
         vm.expectRevert(
-            abi.encodeWithSelector(AAStarGlobalGuard.BelowMinDailyLimit.selector, 0.05 ether, MIN_DAILY_LIMIT)
+            abi.encodeWithSelector(PQSharedGuard.BelowMinDailyLimit.selector, 0.05 ether, MIN_DAILY_LIMIT)
         );
         account.guardDecreaseDailyLimit(0.05 ether);
 
         // After tightening, a 0.6 ether transfer exceeds the new limit.
         vm.prank(address(entryPoint));
         vm.expectRevert(
-            abi.encodeWithSelector(AAStarGlobalGuard.DailyLimitExceeded.selector, 0.6 ether, 0.5 ether)
+            abi.encodeWithSelector(PQSharedGuard.DailyLimitExceeded.selector, 0.6 ether, 0.5 ether)
         );
         account.execute(makeAddr("r"), 0.6 ether, "");
     }
@@ -367,14 +369,15 @@ contract PQAccountTest is Test {
         console2.log("PQAccount: one full handleOps (mock verifier, 0.1 ETH transfer) gas:", used);
         console2.log("PQAccount implementation runtime size (bytes):", address(impl).code.length);
 
-        // Account creation: clone + initialize, which deploys a dedicated AAStarGlobalGuard.
+        // Account creation: clone + initialize, which registers the account in the shared
+        // PQSharedGuard (A5 scheme A) instead of deploying a dedicated AAStarGlobalGuard.
         // ERC-7562 caps verificationGasLimit below 500,000, and creation through initCode counts
         // as verification gas.
         g0 = gasleft();
         address created = factory.createAccount(address(verifier), keyId, DAILY_LIMIT, MIN_DAILY_LIMIT, 777);
         used = g0 - gasleft();
-        console2.log("PQAccountFactory.createAccount (clone + guard deployment) gas:", used);
-        console2.log("AAStarGlobalGuard runtime size (bytes):", address(PQAccount(payable(created)).guard()).code.length);
+        console2.log("PQAccountFactory.createAccount (clone + shared-guard registration) gas:", used);
+        console2.log("PQSharedGuard runtime size (bytes):", address(PQAccount(payable(created)).guard()).code.length);
         assertEq(recipient.balance, 0.1 ether);
     }
 }
