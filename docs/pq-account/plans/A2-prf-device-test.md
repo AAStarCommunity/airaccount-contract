@@ -89,3 +89,4 @@ Jason 决定（`../05-decisions.md` 第 29 条）：测试域名 `pq.aastar.io`�
 |---|---|
 | 2027-01-02 | 建立。未开始 |
 | 2027-01-02 | 追加修订：域名、位置、设备清单已定 |
+| 2027-01-02 | 测试页已写好（aastar-sdk#498，已合并）并部署到 https://pq.aastar.io/ （Cloudflare Workers 静态资源，项目 `aastar-pq`）。结果记在 `A2-results.md`，已有 Mac Safari 两行 |
