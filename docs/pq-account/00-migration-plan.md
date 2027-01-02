@@ -392,7 +392,7 @@ Jason 让把"部署前只做部署后就改不了的事"的建议发给 SuperPay
 
 | 工作包 | 开发计划 | 涉及仓库 | 状态 |
 |---|---|---|---|
-| A1 | [`plans/A1-kms-auth-binding.md`](plans/A1-kms-auth-binding.md) | KMS、SDK | 未开始 |
+| A1 | [`plans/A1-kms-auth-binding.md`](plans/A1-kms-auth-binding.md) | KMS、SDK | 进行中 |
 | A2 | [`plans/A2-prf-device-test.md`](plans/A2-prf-device-test.md) | SDK（测试页），真机 | 未开始 |
 | A3 | [`plans/A3-tee-leansphincs-feasibility.md`](plans/A3-tee-leansphincs-feasibility.md) | KMS | 未开始 |
 | A5 | [`plans/A5-guard.md`](plans/A5-guard.md) | 合约 | 进行中 |
@@ -415,3 +415,4 @@ Jason 让把"部署前只做部署后就改不了的事"的建议发给 SuperPay
 | 2027-01-02 | 3.5 | 追加修订（二）：SuperPaymaster 会话的回复；所有者可换合约账户已确认；GToken 加 ERC-1271 待 Jason 决定 |
 | 2027-01-02 | 3.6 | 追加修订（二）：A6 只读部分的结果。v0.9 地址已确认；Pimlico、Candide 支持；规范的两条上限无人默认执行；没有含 v0.9 的共享内存池 |
 | 2027-01-02 | 5.1、6 | A5、A6、A8 状态改为进行中。A5 两种守卫方案已量出数字，待 Jason 选；A8 草案见 `interfaces.md` |
+| 2027-01-02 | 6 | A1 盘点完成，范围扩大：KMS 里随机数不分用途、若干命令在 TEE 内无授权、钱包种子由主机生成。详见 `plans/A1-kms-auth-binding.md` 的修订（二）。决定第 33 条（守卫用共享方案）已记 |
