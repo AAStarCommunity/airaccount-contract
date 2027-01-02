@@ -43,6 +43,7 @@ Authoritative, auto-generated reference for every external/public function, even
 - [LeanSphincsKeyVerifier](#leansphincskeyverifier) — `src/pq/LeanSphincsKeyVerifier.sol`
 - [PQAccount](#pqaccount) — `src/pq/PQAccount.sol`
 - [PQAccountFactory](#pqaccountfactory) — `src/pq/PQAccountFactory.sol`
+- [PQSharedGuard](#pqsharedguard) — `src/pq/PQSharedGuard.sol`
 - [LeanSphincs](#leansphincs) — `src/pq/vendor/LeanSphincs.sol`
 - [AgentRegistry](#agentregistry) — `src/registries/AgentRegistry.sol`
 - [AlgTierLib](#algtierlib) — `src/utils/AlgTierLib.sol`
@@ -5000,7 +5001,7 @@ Authoritative, auto-generated reference for every external/public function, even
 ## PQAccount
 
 - **Source:** `src/pq/PQAccount.sol`
-- **Functions:** 22 · **Events:** 6 · **Errors:** 14
+- **Functions:** 22 · **Events:** 6 · **Errors:** 15
 - **Title:** PQAccount — PROTOTYPE post-quantum ERC-4337 account (experiment, never deployed)
 - The "owner" is a key reference (rootVerifier, rootKeyId) instead of an EOA. There is no         owner address anywhere: validateUserOp asks IKeyVerifier(rootVerifier) whether `keyId`         signed the userOpHash, so the account stays agnostic of the signature algorithm         (leanSPHINCS via LeanSphincsKeyVerifier; any other scheme can sit behind the interface).
 
@@ -5016,8 +5017,8 @@ Authoritative, auto-generated reference for every external/public function, even
 | `0x47e1da2a` | `executeBatch(address[],uint256[],bytes[])` | nonpayable | onlyEntryPoint, nonReentrant | Execute a batch of calls. Callable ONLY by the EntryPoint. |
 | `0x38212c6c` | `executeRootKeyRotation()` | nonpayable | — | Execute a pending, confirmed rotation. Callable by ANYONE, but only after         ROTATION_TIMELOCK. |
 | `0xc399ec88` | `getDeposit()` | view | — |  |
-| `0x7ceab3b1` | `guard()` | view | — | The account's own immutable spending guard, deployed in initialize(). |
-| `0x3847c084` | `guardDecreaseDailyLimit(uint256)` | nonpayable | onlySelf | Tighten the guard's ETH daily limit (monotonic: can only decrease). Self-call only. |
+| `0x7ceab3b1` | `guard()` | view | — | The shared ETH daily-limit guard (A5 scheme A experiment). One PQSharedGuard serves         all clones: it is immutable in the implementation, so every clone's guard()         returns the same address, and per-account state lives in that contract keyed by         the account address (msg.sender there). initialize() registers the account         instead of deploying a dedicated AAStarGlobalGuard. |
+| `0x3847c084` | `guardDecreaseDailyLimit(uint256)` | nonpayable | onlySelf | Tighten the account's ETH daily limit in the shared guard (monotonic: can only         decrease). Self-call only. |
 | `0xb7c1d527` | `initialize(address,bytes32,uint256,uint256)` | nonpayable | — | One-time initializer, called by the factory right after cloning. |
 | `0x1e6c6dc6` | `pendingKeyId()` | view | — |  |
 | `0xded7d48a` | `proposeRootKeyRotation(bytes32)` | nonpayable | onlySelf | Propose a new root key id (same verifier). Only one pending proposal at a time. |
@@ -5105,7 +5106,7 @@ Authoritative, auto-generated reference for every external/public function, even
 
 `0x7ceab3b1` · view · access: —
 
-> The account's own immutable spending guard, deployed in initialize().
+> The shared ETH daily-limit guard (A5 scheme A experiment). One PQSharedGuard serves         all clones: it is immutable in the implementation, so every clone's guard()         returns the same address, and per-account state lives in that contract keyed by         the account address (msg.sender there). initialize() registers the account         instead of deploying a dedicated AAStarGlobalGuard.
 
 | returns | type | description |
 |---|---|---|
@@ -5115,7 +5116,7 @@ Authoritative, auto-generated reference for every external/public function, even
 
 `0x3847c084` · nonpayable · access: onlySelf
 
-> Tighten the guard's ETH daily limit (monotonic: can only decrease). Self-call only.
+> Tighten the account's ETH daily limit in the shared guard (monotonic: can only         decrease). Self-call only.
 
 | param | type | description |
 |---|---|---|
@@ -5127,7 +5128,7 @@ Authoritative, auto-generated reference for every external/public function, even
 
 > One-time initializer, called by the factory right after cloning.
 
-*@dev* Deploys the account's own guard bound to address(this), exactly like the production      account (a dedicated AAStarGlobalGuard; token limits are out of scope for this prototype).
+*@dev* Registers this account in the shared guard (msg.sender there is this clone) instead      of deploying a dedicated AAStarGlobalGuard; the ETH daily-limit behaviour is      unchanged (token limits are out of scope for this prototype).
 
 | param | type | description |
 |---|---|---|
@@ -5274,6 +5275,7 @@ Authoritative, auto-generated reference for every external/public function, even
 | `0x7d51dbf2` | `RotationNotConfirmed()` |
 | `0xc07fdacf` | `RotationTimelockNotExpired(uint256)` |
 | `0xc5a82eda` | `VerifierHasNoCode()` |
+| `0x079478de` | `ZeroGuard()` |
 | `0x350c82d7` | `ZeroKeyId()` |
 | `0x4a8bdce3` | `ZeroVerifier()` |
 
@@ -5289,7 +5291,7 @@ Authoritative, auto-generated reference for every external/public function, even
 | selector | function | mutability | access | notice |
 |---|---|---|---|---|
 | `0x359f933d` | `createAccount(address,bytes32,uint256,uint256,uint256)` | nonpayable | — | Deploy (or return the existing) account for a key reference + guard config. |
-| `0xb0d691fe` | `entryPoint()` | view | — | EntryPoint v0.7 used for every created account (baked into the implementation). |
+| `0xb0d691fe` | `entryPoint()` | view | — | EntryPoint v0.9 used for every created account (baked into the implementation). |
 | `0x503edb6f` | `getAddress(address,bytes32,uint256,uint256,uint256)` | view | — | Counterfactual address for a given creation config — matches createAccount exactly. |
 | `0x5c60da1b` | `implementation()` | view | — | Shared implementation all clones point to (deployed separately, injected here). |
 
@@ -5317,7 +5319,7 @@ Authoritative, auto-generated reference for every external/public function, even
 
 `0xb0d691fe` · view · access: —
 
-> EntryPoint v0.7 used for every created account (baked into the implementation).
+> EntryPoint v0.9 used for every created account (baked into the implementation).
 
 | returns | type | description |
 |---|---|---|
@@ -5364,6 +5366,147 @@ Authoritative, auto-generated reference for every external/public function, even
 | `0xb06ebf3d` | `FailedDeployment()` |
 | `0x16ec23b0` | `ImplementationRequired()` |
 | `0xcf479181` | `InsufficientBalance(uint256,uint256)` |
+
+## PQSharedGuard
+
+- **Source:** `src/pq/PQSharedGuard.sol`
+- **Functions:** 8 · **Events:** 3 · **Errors:** 5
+- **Title:** PQSharedGuard — one ETH daily-limit guard shared by many PQAccount clones
+- A5 scheme A experiment: instead of every account deploying its own AAStarGlobalGuard         in initialize() (687,600 gas of code deposit), all accounts register in this single         contract. All state is keyed by msg.sender, so an account can only ever read-modify         its own bucket; there is no owner, no admin and no upgrade path.
+
+### Function selector index
+
+| selector | function | mutability | access | notice |
+|---|---|---|---|---|
+| `0xf3f51415` | `dailyLimit(address)` | view | — |  |
+| `0x66683b61` | `decreaseDailyLimit(uint256)` | nonpayable | — | Decrease msg.sender's ETH daily limit. Can NEVER increase. Cannot go below         minDailyLimit. Same rules and check order as AAStarGlobalGuard.decreaseDailyLimit. |
+| `0xc3c5a547` | `isRegistered(address)` | view | — |  |
+| `0x175cf465` | `minDailyLimit(address)` | view | — |  |
+| `0x31159b41` | `recordSpend(uint256)` | nonpayable | — | Record an ETH spend by msg.sender and enforce its daily limit. |
+| `0xd66d6c10` | `register(uint256,uint256)` | nonpayable | — | Register msg.sender with its ETH daily-limit config. Callable once per address. |
+| `0x956d1175` | `remainingDailyAllowance(address)` | view | — |  |
+| `0x0465d258` | `todaySpent(address)` | view | — |  |
+
+### Functions
+
+#### `dailyLimit(address account)`
+
+`0xf3f51415` · view · access: —
+
+*@dev* Unregistered accounts read as dailyLimit 0, i.e. "unlimited" — same as a registered      account configured with 0.
+
+| param | type | description |
+|---|---|---|
+| `account` | `address` |  |
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `uint256` |  |
+
+#### `decreaseDailyLimit(uint256 newLimit)`
+
+`0x66683b61` · nonpayable · access: —
+
+> Decrease msg.sender's ETH daily limit. Can NEVER increase. Cannot go below         minDailyLimit. Same rules and check order as AAStarGlobalGuard.decreaseDailyLimit.
+
+| param | type | description |
+|---|---|---|
+| `newLimit` | `uint256` |  |
+
+#### `isRegistered(address account)`
+
+`0xc3c5a547` · view · access: —
+
+| param | type | description |
+|---|---|---|
+| `account` | `address` |  |
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `bool` |  |
+
+#### `minDailyLimit(address account)`
+
+`0x175cf465` · view · access: —
+
+| param | type | description |
+|---|---|---|
+| `account` | `address` |  |
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `uint256` |  |
+
+#### `recordSpend(uint256 value)`
+
+`0x31159b41` · nonpayable · access: —
+
+> Record an ETH spend by msg.sender and enforce its daily limit.
+
+*@dev* Same checks and revert semantics as AAStarGlobalGuard.recordSpend, plus a      NotRegistered revert for callers that never registered.
+
+| param | type | description |
+|---|---|---|
+| `value` | `uint256` |  |
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `bool` |  |
+
+#### `register(uint256 _dailyLimit, uint256 _minDailyLimit)`
+
+`0xd66d6c10` · nonpayable · access: —
+
+> Register msg.sender with its ETH daily-limit config. Callable once per address.
+
+*@dev* Mirrors the parameter handling AAStarGlobalGuard's constructor applies to these two      values: none — both are stored as given (0 dailyLimit = unlimited, 0 minDailyLimit =      no floor).
+
+| param | type | description |
+|---|---|---|
+| `_dailyLimit` | `uint256` |  |
+| `_minDailyLimit` | `uint256` |  |
+
+#### `remainingDailyAllowance(address account)`
+
+`0x956d1175` · view · access: —
+
+| param | type | description |
+|---|---|---|
+| `account` | `address` |  |
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `uint256` |  |
+
+#### `todaySpent(address account)`
+
+`0x0465d258` · view · access: —
+
+| param | type | description |
+|---|---|---|
+| `account` | `address` |  |
+
+| returns | type | description |
+|---|---|---|
+| `_0` | `uint256` |  |
+
+### Events
+
+| topic0 | event |
+|---|---|
+| `0x02cf1478990c065482b72fd1a07ed184c3a2551b283e5e46e5f6576c1a07caf8` | `DailyLimitDecreased(address,uint256,uint256)` |
+| `0xcda33a906ffa8a5f960826827500581f4613a5db7a84b250433e0d591a630938` | `Registered(address,uint256,uint256)` |
+| `0x2775e6aa59fde3f10ebdb1ce3c1aef2d2eda9480ea6da270e89a439d1f5f564b` | `SpendRecorded(address,uint256,uint256,uint256)` |
+
+### Errors
+
+| selector | error |
+|---|---|
+| `0x3a81d6fc` | `AlreadyRegistered()` |
+| `0x6c4fb8ff` | `BelowMinDailyLimit(uint256,uint256)` |
+| `0x46ce6b5f` | `CanOnlyDecreaseLimit(uint256,uint256)` |
+| `0xef664d6a` | `DailyLimitExceeded(uint256,uint256)` |
+| `0xaba47339` | `NotRegistered()` |
 
 ## LeanSphincs
 
