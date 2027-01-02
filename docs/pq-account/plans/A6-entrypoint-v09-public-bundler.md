@@ -151,3 +151,38 @@ ERC-7562 里 `MAX_USEROP_SIZE` 是 8,192，`MAX_VERIFICATION_GAS` 是 500,000（
 已用测试复现：签名错误的交易经真实 EntryPoint，修改前报 AA21。修改后账户不论签名是否有效都付预付款，同一笔报 `AA24 signature error`。签名无效时 EntryPoint 回退整笔 `handleOps`，预付款不会真的花掉；这也是参考实现 SimpleAccount 的做法。
 
 还没做：修改后的账户没有重新部署到测试网，所以"两家公共端点的估算接口能返回数值"还没有实测。
+
+## 修订 2027-01-02（四）：修复后重新部署，估算接口和普通交易的实测
+
+#324 合并后把原型重新部署到 OP Sepolia（一次性部署地址不变），再测两笔。
+
+新部署的地址：
+
+| 合约 | 地址 |
+|---|---|
+| LeanSphincs | `0x69ef1ce6667d4623ef02e1024a8fd28e0918b7bc` |
+| LeanSphincsKeyVerifier | `0x2814beebda2399794a758d0cb6d8906153dcfca4` |
+| PQSharedGuard | `0x196c0b0970fa2fa95d346c119c0acd87fd26ec8c` |
+| PQAccount 实现 | `0xc202ab08252a70d68d902782063c94b9c3645153` |
+| PQAccountFactory | `0x585fb582464893b7ad35287a155d769fcaac7927` |
+
+测试账户 `0xfBfB1231C87fa699B2EA1452faCbaFDDf06B87A0`（salt 9101）。
+
+| 项 | 建户加转账，经 Pimlico | 不建户的普通转账，经 Candide |
+|---|---|---|
+| 估算接口 | 返回了数值：`preVerificationGas` 148,794，`verificationGasLimit` 368,104，`callGasLimit` 50,180 | 返回了数值：`preVerificationGas` 247,431；另两项与请求里填的相同（200,000、100,000），看起来是原样返回 |
+| 发送时用的值 | `preVerificationGas` 取估算值的 1.2 倍；`verificationGasLimit` 仍用 480,000 | `preVerificationGas` 取估算值的 1.2 倍；`verificationGasLimit` 200,000 |
+| 结果 | 成功 | 成功 |
+| 整笔 gas | 535,661 | 297,394 |
+| L1 数据用量 | 83,704 | 82,165 |
+| 交易 | `0x070a736ff8d0d5e0ad0a5ed40af43b8b0bf3a2b2880ef37eeece3bfe5a7bf884` | `0x3e15c79f0dc0e3d8f087c6025419ff86fc5f8ee67e230be6cca210c99262f7dc` |
+
+能说的：
+
+- AA21 的原因确认是账户不付预付款，修复后两家的估算接口都能用。
+- 账户已存在时，一笔带后量子签名的普通转账整笔约 29.7 万 gas。
+- Pimlico 对建户估出的验证 gas 是 368,104，在 500,000 的上限内。这个数是用假签名估的，假签名在验证器里走的路径可能比真签名短，不能当作真实用量。
+
+另外查清了上次 `fund` 第一次失败的原因：部署刚完成就读工厂合约，公共 RPC 还没同步到新合约，读取失败；隔几秒重试就好。脚本没有改。
+
+还没做的不变：经代付的交易、主网价格换算、Sepolia、公共 RPC 的限制。

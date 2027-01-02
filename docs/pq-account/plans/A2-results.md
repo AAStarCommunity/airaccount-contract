@@ -28,3 +28,4 @@ A2 计划（`A2-prf-device-test.md`）的结果表。测试页 https://pq.aastar
 | 日期 | 内容 |
 |---|---|
 | 2027-01-02 | 建立。Jason 在 Mac Safari 上测了两次 |
+| 2027-01-02 | 测试页改为中英双语，加了测试步骤和备注栏；`enabled` 字段的措辞已改（aastar-sdk#499）。给测试人的说明在 aastar-sdk 仓库 `examples/pq-prf-test/TEST-GUIDE.md`。Jason 让两位实习生按页面和说明在自己的设备上测，结果回给 Jason |
