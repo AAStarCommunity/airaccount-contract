@@ -264,6 +264,16 @@ Jason 让把"部署前只做部署后就改不了的事"的建议发给 SuperPay
 - 对上面 3.6 表格的影响：前两行（支持 v0.9、执行公共内存池上限）的对象从 super-relay 变成"我们选用的公共 bundler"，由 A6 核实。后两行（代付方到 KMS 的授权、哈希算法）随 super-relay 一起推迟。"先要确认线上跑的是哪个分支"不再是前置项。
 - 新的风险：公共 bundler 如果不支持 EntryPoint v0.9，就与决定 23 冲突。A6 的结果出来后由 Jason 在"换 EntryPoint 版本"和"提前自建"之间定。
 
+**修订 2027-01-02（二）：A6 只读部分的结果。** 明细和来源见 `plans/A6-entrypoint-v09-public-bundler.md` 的结果小段。
+
+- EntryPoint v0.9 的官方地址是 `0x433709009B8330FDa32311DF1C2AFA402eD8D009`（eth-infinitism v0.9.0，2025-11-16 发布），与原型所用一致。OP 主网、OP Sepolia、Sepolia、以太坊主网上都有代码，长度都是 22,425 字节（2027-01-02 只读查询）。
+- 公共 bundler 里，Pimlico 和 Candide 的文档写明支持 v0.9，两家在 OP 主网、OP Sepolia、Sepolia 都有不需要密钥的公共端点。Alchemy、Coinbase、thirdweb、Etherspot、ZeroDev 的文档没有提 v0.9。以上是读文档所得，没有实际发过交易。
+- 读了五个开源 bundler 的源码：默认配置都不执行 ERC-7562 的 8,192 字节和 500,000 验证 gas 这两条上限，实际拒单门槛在 90,000 字节、500 万到 1,000 万 gas 的量级，且由运营方配置。
+- 没有找到包含 v0.9、仍在运行的共享内存池。现阶段"兼容公共内存池"实际等于"被托管 bundler 接受"。
+- 对上面"新的风险"一条的结论：决定 23（对准 v0.9）和决定 26（先用公共设施）目前可以同时成立，可用的是 Pimlico 和 Candide。只依赖两家是新的集中风险。
+- 仍未核实：用真实的后量子签名经这两家发一笔交易；它们是否接受我们自己部署的代付合约；质押门槛（各家默认值从 0.01 到 1 ETH 不等，Alchemy 要求代付合约和工厂各 0.1 ETH）。工厂是否要质押与 A5 选哪种守卫方案有关，见 `plans/A5-guard.md` 的结果小段。
+- 设计仍按规范的 8,192 字节和 500,000 gas 从严，不因为现在没人执行而放宽。是否放宽由 Jason 定。
+
 ### 3.7 必须几个仓库一起改的接口
 
 | 接口 | 涉及 | 现状 |
@@ -321,10 +331,10 @@ Jason 让把"部署前只做部署后就改不了的事"的建议发给 SuperPay
 | A2 | PRF 真机实测：各平台、扫码跨设备、没有 PRF 的设备占比 | SDK 或前端 | 最大的未知数。PRF 不可用，用户认证方式要重想 | 计划已建 |
 | A3 | TEE 内 leanSPHINCS 可行性实测：耗时、内存、输出上限、按钥匙计数放在哪 | KMS | 决定"TEE 保管后量子钥匙"站不站得住。量级结论不随参数微调而变。AirAccount#230 | 计划已建 |
 | A4 | guardian 的后量子形态，连同恢复、否决、KMS 停服退出 | 合约设计，KMS、DVT 参与 | 设计里最大的缺口。要 Jason 先给方向 | 待 Jason 定方向 |
-| A5 | 守卫：默认拒绝；部署降到 500,000 gas 以内 | 合约 | 不依赖上游 | 计划已建 |
-| A6 | EntryPoint v0.9 核实：官方地址、公共 bundler 是否支持并逐条执行 ERC-7562 | 合约，bundler | 决定 23 的前提未核实 | 计划已建 |
+| A5 | 守卫：默认拒绝；部署降到 500,000 gas 以内 | 合约 | 不依赖上游 | 进行中 |
+| A6 | EntryPoint v0.9 核实：官方地址、公共 bundler 是否支持并逐条执行 ERC-7562 | 合约，bundler | 决定 23 的前提未核实 | 进行中 |
 | A7 | 大额交易的第二签名方和 DVT 的去向 | 合约、DVT | 要 Jason 决定。决定之前 DVT 仓库不知道该做什么 | 待 Jason 决定 |
-| A8 | 七个跨仓库接口的草案，长度全部参数化 | 全部 | 各仓库可以按草案并行准备，不必等参数定稿 | 计划已建 |
+| A8 | 七个跨仓库接口的草案，长度全部参数化 | 全部 | 各仓库可以按草案并行准备，不必等参数定稿 | 进行中 |
 | A9 | 确认 super-relay 线上分支；自家 bundler 加上 8,192 字节和 500,000 gas 的上限 | super-relay | 现在就能测出会被公共 bundler 拒绝的交易 | 推迟，见本节修订 |
 
 我的建议顺序：A1 和 A2 先行，A3 并行；A4、A7 请 Jason 尽早给方向，因为它们挡着 DVT 和 guardian 相关的一切。
@@ -385,9 +395,9 @@ Jason 让把"部署前只做部署后就改不了的事"的建议发给 SuperPay
 | A1 | [`plans/A1-kms-auth-binding.md`](plans/A1-kms-auth-binding.md) | KMS、SDK | 未开始 |
 | A2 | [`plans/A2-prf-device-test.md`](plans/A2-prf-device-test.md) | SDK（测试页），真机 | 未开始 |
 | A3 | [`plans/A3-tee-leansphincs-feasibility.md`](plans/A3-tee-leansphincs-feasibility.md) | KMS | 未开始 |
-| A5 | [`plans/A5-guard.md`](plans/A5-guard.md) | 合约 | 未开始 |
-| A6 | [`plans/A6-entrypoint-v09-public-bundler.md`](plans/A6-entrypoint-v09-public-bundler.md) | 合约，公共 bundler | 未开始 |
-| A8 | [`plans/A8-cross-repo-interfaces.md`](plans/A8-cross-repo-interfaces.md) | 全部 | 未开始 |
+| A5 | [`plans/A5-guard.md`](plans/A5-guard.md) | 合约 | 进行中 |
+| A6 | [`plans/A6-entrypoint-v09-public-bundler.md`](plans/A6-entrypoint-v09-public-bundler.md) | 合约，公共 bundler | 进行中 |
+| A8 | [`plans/A8-cross-repo-interfaces.md`](plans/A8-cross-repo-interfaces.md) | 全部 | 进行中 |
 
 ## 7. 修订记录
 
@@ -403,3 +413,5 @@ Jason 让把"部署前只做部署后就改不了的事"的建议发给 SuperPay
 | 2027-01-02 | 5.3 | 追加修订：三项已有结论 |
 | 2027-01-02 | 3.5 | 追加修订：SuperPaymaster 自身是否要改造的评估；v0.9 的上线方式按 SuperPaymaster 会话的回复更正 |
 | 2027-01-02 | 3.5 | 追加修订（二）：SuperPaymaster 会话的回复；所有者可换合约账户已确认；GToken 加 ERC-1271 待 Jason 决定 |
+| 2027-01-02 | 3.6 | 追加修订（二）：A6 只读部分的结果。v0.9 地址已确认；Pimlico、Candide 支持；规范的两条上限无人默认执行；没有含 v0.9 的共享内存池 |
+| 2027-01-02 | 5.1、6 | A5、A6、A8 状态改为进行中。A5 两种守卫方案已量出数字，待 Jason 选；A8 草案见 `interfaces.md` |
